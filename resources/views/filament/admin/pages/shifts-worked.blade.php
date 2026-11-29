@@ -5,5 +5,5 @@
         <p>{{ __('Tasks done counts the task-list ticks each person made that month on My tasks. Off-shift tasks are the ones done on a shift they were not on, beyond their own: worth recognising with a voucher too.') }}</p>
     </x-screen-instructions>
 
-    {{ $this->getTable()->render() }}
+    {{ $this->getTable() }}
 </x-filament-panels::page>

@@ -1274,7 +1274,10 @@ class CheckIn extends Page implements HasTable
                 // is checked) never get validated on their own — nothing ever
                 // "submits" that form, it's just live page state. Validating
                 // it here reproduces what used to happen for free when these
-                // fields lived inside checkInAction's own schema.
+                // fields lived inside checkInAction's own schema. The bare-`true`
+                // add_on_ids state (see normalizeAddOnIds()) is normalized first:
+                // since Filament 5.12 CheckboxList validates its state as an array.
+                $this->pricingData['add_on_ids'] = static::normalizeAddOnIds($this->pricingData['add_on_ids'] ?? null);
                 $this->pricingForm->getState();
 
                 // Re-checked here, not just via the action's own visible():
