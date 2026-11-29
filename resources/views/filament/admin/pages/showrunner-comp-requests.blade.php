@@ -13,6 +13,6 @@
             {{ $this->requestCompAction }}
         </div>
 
-        {{ $this->getTable()->render() }}
+        {{ $this->getTable() }}
     @endif
 </x-filament-panels::page>

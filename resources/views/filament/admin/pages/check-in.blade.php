@@ -496,7 +496,7 @@
     @endif
 
     @if ($event)
-        {{ $this->getTable()->render() }}
+        {{ $this->getTable() }}
 
         {{-- Isolated component, not a wire:poll section here -- see the comment above the
         register-box section for why sharing this page's own Livewire scope with a poll

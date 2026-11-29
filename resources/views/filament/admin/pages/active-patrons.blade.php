@@ -57,5 +57,5 @@
         @endif
     </x-filament::section>
 
-    {{ $this->getTable()->render() }}
+    {{ $this->getTable() }}
 </x-filament-panels::page>

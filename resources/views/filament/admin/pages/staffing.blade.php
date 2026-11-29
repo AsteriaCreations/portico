@@ -5,7 +5,7 @@
         <p>{{ __('Who works each shift is picked on the Staff schedule.') }}</p>
     </x-screen-instructions>
 
-    {{ $this->getTable()->render() }}
+    {{ $this->getTable() }}
 
     @if ($event = $this->selectedEvent())
         <x-filament::section :heading="__(':event, :date', ['event' => $event->name, 'date' => ($event->starts_at ?? $event->event_date)?->isoFormat('ddd ll')])">
