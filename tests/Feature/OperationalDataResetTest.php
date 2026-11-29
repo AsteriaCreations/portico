@@ -45,7 +45,10 @@ function keptTableCounts(): array
 test('every table is classified as either cleared or kept by a reset', function () {
     $classified = [...OperationalDataReset::CLEARED_TABLES, ...OperationalDataReset::KEPT_TABLES];
 
-    $unclassified = array_values(array_diff(Schema::getTableListing(schemaQualified: false), $classified));
+    // Scoped to this connection's database: unscoped, MariaDB lists the tables
+    // of every database on the server, including a parallel worker's copy that
+    // is still mid-migration and briefly holds tables a later migration drops.
+    $unclassified = array_values(array_diff(Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false), $classified));
 
     expect($unclassified)->toBe([])
         ->and(array_intersect(OperationalDataReset::CLEARED_TABLES, OperationalDataReset::KEPT_TABLES))->toBe([]);
