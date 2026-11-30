@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Filament\Admin\Pages;
+
+use App\Filament\Concerns\TranslatesPageLabels;
+use App\Models\Member;
+use App\Services\DeskUndoActivity;
+use App\Services\DeskUndoService;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
+use UnitEnum;
+
+/**
+ * The Desk Undo screen: take back a desk refund or a departure recorded by
+ * mistake. Door+ sees only the last member they served; Manager+ can pick
+ * any member. The rules and the writes live in DeskUndoService; this page
+ * resolves the member server-side, shows what can be undone, collects the
+ * reason, and re-checks the gate.
+ */
+class UndoAtDesk extends Page
+{
+    use TranslatesPageLabels;
+
+    protected string $view = 'filament.admin.pages.undo-at-desk';
+
+    protected static ?string $slug = 'desk-undo';
+
+    protected static ?string $title = 'Desk Undo';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowUturnLeft;
+
+    protected static ?string $navigationLabel = 'Desk Undo';
+
+    protected static string|UnitEnum|null $navigationGroup = 'Front of House';
+
+    protected static ?int $navigationSort = 2;
+
+    /**
+     * @var array<string, mixed>
+     */
+    public ?array $data = [];
+
+    public static function canAccess(): bool
+    {
+        return Gate::allows('undo-desk-activity');
+    }
+
+    public function mount(): void
+    {
+        $this->form->fill([
+            'member_id' => $this->service()->lastMemberFor(auth()->user())?->id,
+            'activities' => [],
+        ]);
+    }
+
+    public function canPickAnyMember(): bool
+    {
+        return Gate::allows('undo-desk-activity-any-member');
+    }
+
+    /**
+     * Door: always their own last member, whatever the form says. Manager+:
+     * the member they picked.
+     */
+    public function getMember(): ?Member
+    {
+        if (! $this->canPickAnyMember()) {
+            return $this->service()->lastMemberFor(auth()->user());
+        }
+
+        $memberId = $this->data['member_id'] ?? null;
+
+        return $memberId ? Member::find($memberId) : null;
+    }
+
+    /**
+     * @return Collection<int, DeskUndoActivity>
+     */
+    public function getActivities(): Collection
+    {
+        $member = $this->getMember();
+
+        if ($member === null || $this->service()->memberRefusal($member, auth()->user()) !== null) {
+            return collect();
+        }
+
+        return $this->service()->activitiesFor($member, auth()->user());
+    }
+
+    public function isTrainingMode(): bool
+    {
+        return (bool) session('checkin.training_mode', false);
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->statePath('data')
+            ->components([
+                Select::make('member_id')
+                    ->label(__('Member'))
+                    ->visible(fn (): bool => $this->canPickAnyMember())
+                    ->live()
+                    ->searchable()
+                    ->getSearchResultsUsing(fn (string $search): array => CheckIn::searchMembers($search)
+                        ->mapWithKeys(fn (Member $member): array => [$member->id => Member::pickerLabel($member, $search)])
+                        ->all())
+                    ->getOptionLabelUsing(fn ($value): ?string => ($member = Member::find($value)) ? Member::pickerLabel($member) : null)
+                    ->afterStateUpdated(fn (callable $set) => $set('activities', [])),
+                CheckboxList::make('activities')
+                    ->label(__('What to undo'))
+                    ->options(fn (): array => $this->getActivities()->mapWithKeys(fn (DeskUndoActivity $activity): array => [$activity->key => $activity->label])->all())
+                    ->descriptions(fn (): array => $this->getActivities()->mapWithKeys(fn (DeskUndoActivity $activity): array => [$activity->key => $activity->refusal ?? $activity->detail])->all())
+                    ->disableOptionWhen(fn (string $value): bool => $this->getActivities()->firstWhere('key', $value)?->refusal !== null)
+                    ->visible(fn (): bool => $this->getActivities()->isNotEmpty())
+                    ->required(),
+                TextInput::make('reason')
+                    ->label(__('Reason'))
+                    ->visible(fn (): bool => $this->getActivities()->isNotEmpty())
+                    ->required()
+                    ->maxLength(200),
+            ]);
+    }
+
+    public function undoAction(): Action
+    {
+        return Action::make('undo')
+            ->label(__('Undo'))
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->color('danger')
+            ->visible(fn (): bool => $this->getActivities()->contains(fn (DeskUndoActivity $activity): bool => $activity->refusal === null))
+            ->requiresConfirmation()
+            ->modalHeading(__('Undo the ticked activities?'))
+            ->modalDescription(__('Each undo is kept on the member\'s record with your reason, and the Owners are notified.'))
+            ->modalSubmitActionLabel(__('Undo'))
+            ->action(function (): void {
+                $data = $this->form->getState();
+
+                if ($this->isTrainingMode()) {
+                    Notification::make()
+                        ->title(__('Practice only — nothing saved'))
+                        ->body(__('Practice: undo simulated.'))
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                abort_unless(Gate::allows('undo-desk-activity'), 403);
+
+                $member = $this->getMember();
+                abort_unless($member, 404);
+
+                $undos = $this->service()->undo($member, array_values($data['activities'] ?? []), auth()->user(), $data['reason']);
+
+                Notification::make()
+                    ->title(__('Undone for :name', ['name' => $member->displayName()]))
+                    ->body($this->service()->moneyInstruction($undos))
+                    ->success()
+                    ->persistent()
+                    ->send();
+
+                $this->form->fill([
+                    'member_id' => $member->id,
+                    'activities' => [],
+                    'reason' => null,
+                ]);
+            });
+    }
+
+    private function service(): DeskUndoService
+    {
+        return app(DeskUndoService::class);
+    }
+}

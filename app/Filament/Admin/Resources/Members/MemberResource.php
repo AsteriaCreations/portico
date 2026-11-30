@@ -8,6 +8,7 @@ use App\Filament\Admin\Resources\Members\Pages\ListMembers;
 use App\Filament\Admin\Resources\Members\RelationManagers\AttendanceRelationManager;
 use App\Filament\Admin\Resources\Members\RelationManagers\BanExceptionsRelationManager;
 use App\Filament\Admin\Resources\Members\RelationManagers\BehaviorNotesRelationManager;
+use App\Filament\Admin\Resources\Members\RelationManagers\DeskUndosRelationManager;
 use App\Filament\Admin\Resources\Members\RelationManagers\MemberPaperworkRelationManager;
 use App\Filament\Admin\Resources\Members\RelationManagers\MemberStatusChangesRelationManager;
 use App\Filament\Admin\Resources\Members\RelationManagers\MemberUsernameChangesRelationManager;
@@ -59,6 +60,7 @@ class MemberResource extends Resource
             WatchlistReviewsRelationManager::class,
             PaymentCorrectionsRelationManager::class,
             PaymentMethodCorrectionsRelationManager::class,
+            DeskUndosRelationManager::class,
         ];
     }
 

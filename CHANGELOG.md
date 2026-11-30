@@ -12,6 +12,15 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- A Desk Undo screen (and an "Undo…" button on the Check-In Desk) takes back a desk mistake on
+  the last member you served: a refund given by mistake checks them back in, paid (a reversing
+  payment correction, with the refund's behavior note retracted), and a departure recorded by
+  mistake puts them back in the building. Door+ within the desk refund window while the register
+  shift is open; Manager+ for any member tonight. Capacity-checked, a reason is required, each
+  undo is kept on the member's new Desk undos tab, and the Owners are notified. An undone refund
+  counts again for showrunner and instructor pay and drops out of the Analytics refund count.
+  Behind the new `desk_undo_enabled` flag, off by default. Needs a migration.
+
 - The Skills page takes two bulk uploads, each with a template and a check-only dry run: add skills
   to the catalog (Manager+), and tag members with active skills (Admin+, like tagging by hand).
   Tags are only ever added, never removed; existing skills and tags are skipped.

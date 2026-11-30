@@ -32,6 +32,7 @@ class OperationalDataReset
         'payment_corrections',
         'payment_method_corrections',
         'visit_removals',
+        'desk_undos',
         'issue_reports',
         'comp_requests',
         'vouchers',
@@ -118,6 +119,7 @@ class OperationalDataReset
             // self-reference (InnoDB checks it row by row mid-DELETE).
             DB::table('users')->whereNotNull('member_id')->update(['member_id' => null]);
             DB::table('members')->whereNotNull('sponsor_id')->update(['sponsor_id' => null]);
+            DB::table('payment_corrections')->whereNotNull('reverses_payment_correction_id')->update(['reverses_payment_correction_id' => null]);
 
             $deleted = [];
 

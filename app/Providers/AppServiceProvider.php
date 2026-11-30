@@ -202,6 +202,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('refund-visit-at-desk', fn (User $user): bool => $user->role->atLeast(Role::Door)
             && MembershipSetting::current()->desk_refunds_enabled);
 
+        // The Desk Undo screen: Door+ for their own last member, Manager+ for
+        // any member tonight, once the club turns on desk_undo_enabled. The
+        // rest of the rules are DeskUndoService.
+        Gate::define('undo-desk-activity', fn (User $user): bool => $user->role->atLeast(Role::Door)
+            && MembershipSetting::current()->desk_undo_enabled);
+        Gate::define('undo-desk-activity-any-member', fn (User $user): bool => $user->role->atLeast(Role::Manager)
+            && MembershipSetting::current()->desk_undo_enabled);
+
         // Door+, no flag: fix the method on tonight's paid visit, amount
         // unchanged. The rest of the rules are
         // PaymentMethodCorrectionService::refusalReason(); re-checked in

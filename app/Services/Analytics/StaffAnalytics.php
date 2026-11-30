@@ -31,9 +31,15 @@ class StaffAnalytics
         $removals = $period->constrain(DB::table('visit_removals'), 'created_at');
         // A desk refund is a payment correction with no subscription
         // (DeskRefundService); one with a subscription turned a paid entry
-        // into a subscription (EntryCorrectionService).
+        // into a subscription (EntryCorrectionService). A refund undone on
+        // the Desk Undo screen, and the reversal row itself, aren't counted.
         $corrections = $period->constrain(DB::table('payment_corrections'), 'created_at')->whereNotNull('subscription_id');
-        $refunds = $period->constrain(DB::table('payment_corrections'), 'created_at')->whereNull('subscription_id');
+        $refunds = $period->constrain(DB::table('payment_corrections'), 'created_at')
+            ->whereNull('subscription_id')
+            ->whereNull('reverses_payment_correction_id')
+            ->whereNotExists(fn ($reversal) => $reversal->selectRaw('1')
+                ->from('payment_corrections as reversals')
+                ->whereColumn('reversals.reverses_payment_correction_id', 'payment_corrections.id'));
         $exchanges = $period->constrain(DB::table('cash_exchanges'), 'created_at');
 
         return [

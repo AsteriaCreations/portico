@@ -214,6 +214,12 @@ class CheckIn extends Page implements HasTable
 
                     $notification->send();
                 }),
+            Action::make('openDeskUndo')
+                ->label(__('Undo…'))
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
+                ->visible(fn (): bool => UndoAtDesk::canAccess())
+                ->url(fn (): string => UndoAtDesk::getUrl()),
             $this->reportProblemAction(),
         ];
     }
@@ -1578,7 +1584,7 @@ class CheckIn extends Page implements HasTable
      *
      * @return Collection<int, Member>
      */
-    protected static function searchMembers(string $search, int $limit = 50): Collection
+    public static function searchMembers(string $search, int $limit = 50): Collection
     {
         $columns = Member::searchableColumns();
 
