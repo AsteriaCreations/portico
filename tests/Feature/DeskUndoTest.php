@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AddOnCoverageSource;
 use App\Enums\AddOnKind;
 use App\Enums\DeskUndoKind;
 use App\Enums\EntryCoverageSource;
@@ -7,7 +8,9 @@ use App\Enums\Role;
 use App\Filament\Admin\Pages\CheckIn;
 use App\Filament\Admin\Pages\UndoAtDesk;
 use App\Models\AddOn;
+use App\Models\AddOnDayPass;
 use App\Models\Attendance;
+use App\Models\AttendanceAddOn;
 use App\Models\Category;
 use App\Models\DeskUndo;
 use App\Models\Event;
@@ -15,15 +18,19 @@ use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\PaymentCorrection;
 use App\Models\PaymentMethod;
+use App\Models\Plan;
 use App\Models\RegisterShift;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Analytics\StaffAnalytics;
 use App\Services\CapacityService;
 use App\Services\DeskRefundService;
 use App\Services\DeskUndoService;
 use App\Services\RegisterShiftService;
+use App\Services\SubscriptionBundleService;
 use App\Support\AnalyticsPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -279,4 +286,125 @@ test('desk undos are append-only', function () {
         ->and(Gate::forUser($this->owner)->allows('create', DeskUndo::class))->toBeFalse()
         ->and(Gate::forUser($this->manager)->allows('viewAny', DeskUndo::class))->toBeTrue()
         ->and(Gate::forUser($this->door)->allows('viewAny', DeskUndo::class))->toBeFalse();
+});
+
+describe('sales', function () {
+    beforeEach(function () {
+        $this->pool = AddOn::create(['name' => AddOn::POOL_NAME, 'subscribable' => true, 'priced_per_event' => true]);
+        Plan::create(['add_on_id' => AddOn::entry()->id, 'duration_months' => 1, 'price' => 60, 'credit' => 25, 'effective_from' => '2026-01-01']);
+        Plan::create(['add_on_id' => AddOn::entry()->id, 'duration_months' => 3, 'price' => 150, 'credit' => 25, 'effective_from' => '2026-01-01']);
+        $this->member->update(['subscription_eligible' => true]);
+    });
+
+    function sellBundle(object $test, int $months = 3): Collection
+    {
+        return app(SubscriptionBundleService::class)
+            ->sell($test->member, AddOn::entry(), $months, today(), $test->door, 'cash', $test->shift)
+            ->rows;
+    }
+
+    function sellDayPass(object $test): AddOnDayPass
+    {
+        return AddOnDayPass::create([
+            'member_id' => $test->member->id,
+            'event_id' => $test->event->id,
+            'add_on_id' => $test->pool->id,
+            'amount_paid' => 15,
+            'payment_method' => 'cash',
+            'register_shift_id' => $test->shift->id,
+            'recorded_by' => $test->door->id,
+        ]);
+    }
+
+    test('a bundle sold at the desk is one undo that hands back every month', function () {
+        $rows = sellBundle($this);
+        $cashSold = app(RegisterShiftService::class)->cashReceivedCents($this->shift);
+
+        $activity = app(DeskUndoService::class)->activitiesFor($this->member, $this->door)->sole();
+        $undos = app(DeskUndoService::class)->undo($this->member, [$activity->key], $this->door, 'Wrong member');
+
+        expect($activity->kind)->toBe(DeskUndoKind::Subscription)
+            ->and($activity->subscriptions)->toHaveCount(3)
+            ->and($activity->refusal)->toBeNull()
+            ->and(Subscription::count())->toBe(0)
+            ->and((float) $undos->sole()->amount)->toBe(150.0)
+            ->and($undos->sole()->snapshot)->toHaveCount(3)
+            ->and(app(RegisterShiftService::class)->cashReceivedCents($this->shift))->toBe($cashSold - 15000)
+            ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('Hand back $150.00 (Cash).');
+    });
+
+    test('two separate sales are two undos', function () {
+        sellBundle($this, 1);
+        // Slides past the month just bought.
+        sellBundle($this, 3);
+
+        expect(app(DeskUndoService::class)->activitiesFor($this->member, $this->manager)
+            ->map(fn ($activity) => $activity->subscriptions->count())->all())->toBe([1, 3]);
+    });
+
+    test('a subscription is refused on its own while :dataset', function (Closure $setUp, string $message) {
+        $rows = sellBundle($this, 1);
+        $setUp($this, $rows->sole());
+
+        $activity = app(DeskUndoService::class)->activitiesFor($this->member, $this->door)
+            ->firstWhere('kind', DeskUndoKind::Subscription);
+
+        expect($activity->refusal)->toContain($message)
+            ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$activity->key], $this->door, 'x'))->toThrow(HttpException::class)
+            ->and(Subscription::count())->toBe(1);
+    })->with([
+        'tonight\'s visit used it' => [fn ($test) => undoVisit($test, overrides: [
+            'entry_coverage' => 40, 'entry_covered_by' => EntryCoverageSource::RegularSubscription, 'amount_paid' => 0, 'payment_method' => null,
+        ]), 'used this subscription'],
+        'voucher credit paid for it' => [fn ($test, $row) => $row->update(['voucher_coverage' => 10]), 'voucher credit'],
+        'its shift has closed' => [fn ($test) => $test->shift->update(['closed_at' => now()]), 'has closed'],
+        'Door is past the window' => [fn ($test, $row) => Subscription::query()->update(['created_at' => now()->subMinutes(31)]), 'more than 30 minutes'],
+    ]);
+
+    test('a granted (perk) subscription is never offered', function () {
+        Subscription::factory()->create([
+            'member_id' => $this->member->id,
+            'add_on_id' => AddOn::entry()->id,
+            'recorded_by' => $this->manager->id,
+            'comp_source' => 'manager_perk',
+        ]);
+
+        expect(app(DeskUndoService::class)->activitiesFor($this->member, $this->manager))->toBeEmpty();
+    });
+
+    test('a day pass sold by mistake is undone with a snapshot', function () {
+        $pass = sellDayPass($this);
+        $cashSold = app(RegisterShiftService::class)->cashReceivedCents($this->shift);
+
+        $undos = app(DeskUndoService::class)->undo($this->member, ['day_pass:'.$pass->id], $this->door, 'Not swimming');
+
+        expect(AddOnDayPass::count())->toBe(0)
+            ->and($undos->sole()->kind)->toBe(DeskUndoKind::DayPass)
+            ->and($undos->sole()->event_id)->toBe($this->event->id)
+            ->and($undos->sole()->snapshot['id'])->toBe($pass->id)
+            ->and(app(RegisterShiftService::class)->cashReceivedCents($this->shift))->toBe($cashSold - 1500);
+    });
+
+    test('a day pass is refused on its own once a visit used it', function () {
+        $pass = sellDayPass($this);
+        $visit = undoVisit($this);
+        AttendanceAddOn::create([
+            'attendance_id' => $visit->id, 'add_on_id' => $this->pool->id, 'name' => 'Pool',
+            'price' => 15, 'fee' => 15, 'coverage' => 15, 'covered_by' => AddOnCoverageSource::DayPass, 'is_overnight' => false,
+        ]);
+
+        $activity = app(DeskUndoService::class)->activitiesFor($this->member, $this->door)->firstWhere('kind', DeskUndoKind::DayPass);
+
+        expect($activity->refusal)->toContain('used this day pass');
+    });
+
+    test('a sale and a refund undo together in one go', function () {
+        $visit = refundedVisit($this);
+        $pass = sellDayPass($this);
+
+        $undos = app(DeskUndoService::class)->undo($this->member, ['refund:'.$visit->id, 'day_pass:'.$pass->id], $this->door, 'Mixed up');
+
+        expect($undos)->toHaveCount(2)
+            ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('Collect $40.00 (Cash) again. Hand back $15.00 (Cash).');
+    });
 });

@@ -3,23 +3,33 @@
 namespace App\Services;
 
 use App\Enums\DeskUndoKind;
+use App\Models\AddOnDayPass;
 use App\Models\Attendance;
 use App\Models\PaymentCorrection;
+use App\Models\Subscription;
+use Illuminate\Support\Collection;
 
 /**
  * One thing the Desk Undo screen offers to take back for a member tonight.
- * `key` identifies it in the form (kind plus visit); `refusal` is why it
- * can't be undone right now, or null when it can.
+ * `key` identifies it in the form (kind plus the row it starts from);
+ * `refusal` is why it can't be undone right now, or null when it can. A
+ * refund or departure has its visit; a subscription sale its rows (one per
+ * month of a bundle); a day pass its pass.
  */
 final readonly class DeskUndoActivity
 {
+    /**
+     * @param  Collection<int, Subscription>|null  $subscriptions
+     */
     public function __construct(
         public string $key,
         public DeskUndoKind $kind,
-        public Attendance $visit,
         public string $label,
         public string $detail,
         public ?string $refusal,
+        public ?Attendance $visit = null,
         public ?PaymentCorrection $refund = null,
+        public ?Collection $subscriptions = null,
+        public ?AddOnDayPass $dayPass = null,
     ) {}
 }

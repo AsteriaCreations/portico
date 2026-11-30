@@ -20,6 +20,11 @@ releases below could carry small breaking changes in a minor release.
   undo is kept on the member's new Desk undos tab, and the Owners are notified. An undone refund
   counts again for showrunner and instructor pay and drops out of the Analytics refund count.
   Behind the new `desk_undo_enabled` flag, off by default. Needs a migration.
+- Desk Undo also takes back a subscription (every month of a bundle, as one sale) or a day pass
+  sold by mistake, with the money handed back from the open shift. Refused while a visit still
+  relies on it, when voucher credit paid for it, or for a subscription made by converting a paid
+  entry. The rows are deleted with a full snapshot kept on the undo; this is the one place a day
+  pass is ever removed.
 
 - The Skills page takes two bulk uploads, each with a template and a check-only dry run: add skills
   to the catalog (Manager+), and tag members with active skills (Admin+, like tagging by hand).
