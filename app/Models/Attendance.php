@@ -110,24 +110,25 @@ class Attendance extends Model
     }
 
     /**
-     * Refunded at the desk (DeskRefundService): a correction with no
-     * subscription.
+     * Refunded at the desk (DeskRefundService) and not since undone on the
+     * Desk Undo screen: see PaymentCorrection::standingDeskRefund().
      */
     public function isDeskRefunded(): bool
     {
-        return $this->paymentCorrections()->whereNull('subscription_id')->exists();
+        return $this->paymentCorrections()->standingDeskRefund()->exists();
     }
 
     /**
      * Leaves out visits refunded at the desk, which don't count toward the
-     * showrunner's or instructor's pay.
+     * showrunner's or instructor's pay. A refund that was undone counts
+     * again.
      *
      * @param  Builder<Attendance>  $query
      */
     #[Scope]
     protected function notDeskRefunded(Builder $query): void
     {
-        $query->whereDoesntHave('paymentCorrections', fn (Builder $correction) => $correction->whereNull('subscription_id'));
+        $query->whereDoesntHave('paymentCorrections', fn (Builder $correction) => $correction->standingDeskRefund());
     }
 
     /**

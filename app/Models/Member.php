@@ -188,6 +188,15 @@ class Member extends Model
     }
 
     /**
+     * Everything taken back for this member on the Desk Undo screen -- see
+     * App\Services\DeskUndoService.
+     */
+    public function deskUndos(): HasMany
+    {
+        return $this->hasMany(DeskUndo::class);
+    }
+
+    /**
      * Available account credit, always summed live from the ledger — never
      * stored, so it can't drift the way the old spreadsheet balance did.
      */

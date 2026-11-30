@@ -57,4 +57,24 @@ class BehaviorNoteRetractionService
             ]);
         });
     }
+
+    /**
+     * Retracts the note a desk refund wrote, when DeskUndoService undoes that
+     * refund. The undo has already checked who may do it, so neither the
+     * author/Manager rule nor the behavior-notes flag applies: the note
+     * exists only because of the refund being taken back. Runs inside the
+     * caller's transaction; an already-retracted note is left alone.
+     */
+    public function retractForDeskUndo(AttendanceBehaviorNote $note, User $by, string $reason): ?BehaviorNoteRetraction
+    {
+        if ($note->isRetracted()) {
+            return null;
+        }
+
+        return BehaviorNoteRetraction::create([
+            'attendance_behavior_note_id' => $note->id,
+            'reason' => trim($reason),
+            'retracted_by' => $by->id,
+        ]);
+    }
 }

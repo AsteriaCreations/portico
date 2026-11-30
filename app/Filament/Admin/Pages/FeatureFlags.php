@@ -84,6 +84,7 @@ class FeatureFlags extends Page
             'door_username_rename_enabled',
             'door_preferred_name_change_enabled',
             'desk_refunds_enabled',
+            'desk_undo_enabled',
             'auto_depart_at_event_end',
             'kiosk_checkin_enabled',
             'staff_login_checkin_enabled',
@@ -160,6 +161,10 @@ class FeatureFlags extends Page
                         Toggle::make('desk_refunds_enabled')
                             ->label('Door can refund a visit soon after check-in')
                             ->helperText(__('Adds a "Refund visit" button on the Check-In Desk for someone who leaves straight after checking in: within 30 minutes by default (set on Membership Settings), while the register shift is still open. Everything paid for the visit is refunded, the visit stays on their record marked departed, the reason becomes a behavior note, and the Owners are notified. A visit paid ahead or with voucher credit, or a subscription bought at the same time, is left to a Manager. Off by default.'))
+                            ->required(),
+                        Toggle::make('desk_undo_enabled')
+                            ->label('Desk Undo screen')
+                            ->helperText(__('Adds a Desk Undo screen (and an "Undo…" button on the Check-In Desk) for taking back a mistake on the last member you served: a desk refund given by mistake puts them back in, paid, and a departure recorded by mistake puts them back in the building. Door staff can undo within the desk refund window (Membership Settings) while the register shift is open; Managers and above can pick any member checked in tonight. Each undo needs a reason, is kept on the member\'s record, and the Owners are notified. Off by default.'))
                             ->required(),
                         Toggle::make('reset_desk_event_on_member_change')
                             ->label('Pick the event again for each member')
