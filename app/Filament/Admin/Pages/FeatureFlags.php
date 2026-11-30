@@ -164,7 +164,7 @@ class FeatureFlags extends Page
                             ->required(),
                         Toggle::make('desk_undo_enabled')
                             ->label('Desk Undo screen')
-                            ->helperText(__('Adds a Desk Undo screen (and an "Undo…" button on the Check-In Desk) for taking back a mistake on the last member you served: a desk refund given by mistake puts them back in, paid, and a departure recorded by mistake puts them back in the building. Door staff can undo within the desk refund window (Membership Settings) while the register shift is open; Managers and above can pick any member checked in tonight. Each undo needs a reason, is kept on the member\'s record, and the Owners are notified. Off by default.'))
+                            ->helperText(__('Adds a Desk Undo screen (and an "Undo…" button on the Check-In Desk) for taking back a mistake on the last member you served: a desk refund given by mistake puts them back in, paid, a departure recorded by mistake puts them back in the building, and a subscription or day pass sold by mistake is taken back (hand the money back), unless a visit already used it. Door staff can undo within the desk refund window (Membership Settings) while the register shift is open; Managers and above can pick any member checked in tonight. Each undo needs a reason, is kept on the member\'s record, and the Owners are notified. Off by default.'))
                             ->required(),
                         Toggle::make('reset_desk_event_on_member_change')
                             ->label('Pick the event again for each member')

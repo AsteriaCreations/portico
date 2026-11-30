@@ -1,6 +1,6 @@
 <x-filament-panels::page>
     <x-screen-instructions :title="__('How to use Desk Undo')">
-        <p>{{ __('Takes back a mistake on the Check-In Desk: a refund given by mistake (they\'re checked back in, paid, and you collect the money again) or a departure recorded by mistake (they\'re back in the building).') }}</p>
+        <p>{{ __('Takes back a mistake on the Check-In Desk: a refund given by mistake (they\'re checked back in, paid, and you collect the money again) a departure recorded by mistake (they\'re back in the building), or a subscription or day pass sold by mistake (you hand the money back). A sale a visit already used can\'t be undone on its own.') }}</p>
         <p>{{ __('Door staff see the last member they served, and can undo within the desk refund window while the register shift is open. Managers and above can pick any member checked in tonight.') }}</p>
         <p>{{ __('Tick what to undo and give a reason. Every undo stays on the member\'s record, and the Owners are notified. Training mode on the Check-In Desk applies here too.') }}</p>
     </x-screen-instructions>

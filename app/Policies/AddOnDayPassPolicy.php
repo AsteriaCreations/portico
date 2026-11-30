@@ -26,6 +26,8 @@ class AddOnDayPassPolicy extends RoleGatedPolicy
     // Written only through CheckIn::purchaseAddOnDayPassAction() -- a
     // one-time purchase, never edited or deleted after the fact, same
     // append-only convention as Vouchers/BanExceptions/MemberStatusChange.
+    // The one exception is DeskUndoService taking back a pass sold by
+    // mistake, while its shift is open, with the row kept in desk_undos.
     public function update(User $user, Model $model): bool
     {
         return false;
