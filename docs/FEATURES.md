@@ -33,6 +33,7 @@ CHECK-IN DESK
 - Miscellaneous (off-book) payment recording
 - Confirm-paperwork flow for missing-paperwork members
 - Mark-as-returned (undoes an accidental or premature "Depart" without a new attendance row)
+- Desk Undo screen (and an "Undo…" button on the desk) — takes back a mistake on the last member you served: a refund (checked back in, paid, via a reversing payment correction), a departure, a subscription or day pass sold by mistake, or a whole check-in (the visit is voided so they can check in fresh; a sale only that visit used goes with it). Door+ within the desk refund window on an open shift, Manager+ for any member tonight; reason required, each undo kept on the member's Desk undos tab with a snapshot, Owners notified; append-only `desk_undos` ledger (desk_undo_enabled, default off)
 - Configurable per-method transaction fee (e.g. a processor surcharge), folded into
   amount charged at check-in, subscription purchase, or day-pass purchase
 - Club-configurable member display name (preferred name / full name / username)
