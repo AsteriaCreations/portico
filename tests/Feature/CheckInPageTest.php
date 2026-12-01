@@ -3225,3 +3225,15 @@ test('the prepaid list follows the event picker when switching between events', 
         ->set('data.event_id', $future->id)
         ->assertCanSeeTableRecords([$prepay]);
 });
+
+test('the desk says when subscriptions do not cover the selected event', function () {
+    $member = clearMember($this->irregular);
+    $covered = Event::factory()->create(['event_date' => today()->toDateString(), 'starts_at' => today(), 'entry_fee' => 20, 'pool_fee' => 0]);
+    $notCovered = Event::factory()->create(['event_date' => today()->toDateString(), 'starts_at' => today(), 'entry_fee' => 20, 'pool_fee' => 0, 'subscriptions_apply' => false]);
+
+    Livewire::test(CheckIn::class)
+        ->fillForm(['event_id' => $covered->id, 'member_id' => $member->id])
+        ->assertDontSee('Subscriptions don&#039;t cover this event', false)
+        ->fillForm(['event_id' => $notCovered->id, 'member_id' => $member->id])
+        ->assertSee('Subscriptions don&#039;t cover this event', false);
+});

@@ -105,6 +105,7 @@ One row per event night. Several events can share a date.
 | `workday_voucher_amount`, `workday_min_hours` | Set together on a workday event: an attendee whose `departed_at` is at least `workday_min_hours` after `checked_in_at` is granted a voucher of `workday_voucher_amount` once the event ends (a `vouchers` row with that `attendance_id`). Both blank = an ordinary event. |
 | `comped_entry_fee` | What comped categories (Owner, Manager, Emeritus, Staff) pay for entry at this event. Blank = free. Their attendance rows still say `entry_covered_by = 'comp'`, with `entry_coverage` below `entry_fee`. |
 | `door_prepay_enabled` | Desk may sell it before the night. |
+| `subscriptions_apply` | Whether subscriptions cover this event. False = subscribers pay full entry and add-on prices (their rows say `entry_covered_by = 'none'`). Default true. |
 | `showrunner_id`, `host_id` | → `members`. Host gets in free automatically. |
 | `comp_list_due_at` | Reminder date only. |
 | `archived_at`, `archived_by` | Archived events are hidden from the desk but remain in history. Usually keep them in reports. |

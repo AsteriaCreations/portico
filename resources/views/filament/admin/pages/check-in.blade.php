@@ -469,6 +469,10 @@
                 change it, without staff needing to re-navigate to it after every toggle. --}}
                 <p role="status" class="mt-3 text-xl font-bold">{{ __('Due: :amount', ['amount' => \App\Models\MembershipSetting::formatMoney($this->getLiveDueTotal())]) }}</p>
 
+                @unless ($event->subscriptions_apply)
+                    <p class="mt-1">{{ __('Subscriptions don\'t cover this event: subscribers pay full price.') }}</p>
+                @endunless
+
                 @if ($rentalSpotsLine = $this->selectedEventRentalSpotsLine())
                     <p role="status" class="mt-1">{{ $rentalSpotsLine }}</p>
                 @endif

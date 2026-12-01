@@ -215,6 +215,10 @@ class EventForm
                     ->rule('decimal:0,2')
                     ->requiredWith('workday_voucher_amount')
                     ->default(null),
+                Toggle::make('subscriptions_apply')
+                    ->label('Subscriptions cover this event')
+                    ->helperText(__('Turn off for a special event everyone pays for: subscribers pay the full entry and add-on prices. Day passes still count.'))
+                    ->default(true),
                 Toggle::make('door_prepay_enabled')
                     ->label('Allow prepay ahead of the door')
                     ->helperText(__('Lets the check-in page surface this event before its date, so the desk can take a walk-in prepayment for it.'))
