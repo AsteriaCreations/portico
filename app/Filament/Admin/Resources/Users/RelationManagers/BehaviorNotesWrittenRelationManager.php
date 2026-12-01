@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\Users\RelationManagers;
 
 use App\Filament\Concerns\RetractsBehaviorNotes;
 use App\Filament\Concerns\TranslatesRelationManagerTitle;
+use App\Models\AttendanceBehaviorNote;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -31,8 +32,13 @@ class BehaviorNotesWrittenRelationManager extends RelationManager
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('note')->wrap(),
-                TextColumn::make('attendance.member.username')->label('Member'),
-                TextColumn::make('attendance.event.name')->label('Event'),
+                // A visit voided on the Desk Undo screen is gone; its notes
+                // hang off the undo instead.
+                TextColumn::make('attendance.member.username')->label('Member')
+                    ->state(fn (AttendanceBehaviorNote $record): ?string => ($record->attendance ?? $record->deskUndo)?->member?->username),
+                TextColumn::make('attendance.event.name')->label('Event')
+                    ->state(fn (AttendanceBehaviorNote $record): ?string => ($record->attendance ?? $record->deskUndo)?->event?->name)
+                    ->description(fn (AttendanceBehaviorNote $record): ?string => $record->desk_undo_id ? __('Visit voided at the desk') : null),
                 TextColumn::make('created_at')->dateTime()->sortable(),
                 $this->retractionColumn(),
             ])

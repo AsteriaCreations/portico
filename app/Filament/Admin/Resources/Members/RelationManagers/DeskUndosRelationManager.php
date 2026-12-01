@@ -2,7 +2,9 @@
 
 namespace App\Filament\Admin\Resources\Members\RelationManagers;
 
+use App\Enums\DeskUndoKind;
 use App\Filament\Concerns\TranslatesRelationManagerTitle;
+use App\Models\DeskUndo;
 use App\Models\PaymentMethod;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
@@ -45,6 +47,14 @@ class DeskUndosRelationManager extends RelationManager
                     ->formatStateUsing(fn (?string $state): string => $methods[$state] ?? $state ?? '')
                     ->placeholder(__('—')),
                 TextColumn::make('reason')
+                    ->wrap(),
+                // A voided check-in's refund, notes and method fixes move
+                // here from the deleted visit (they leave this member's
+                // other tabs, which list them by visit).
+                TextColumn::make('kept')
+                    ->label('Kept with it')
+                    ->state(fn (DeskUndo $record): ?string => $record->kind === DeskUndoKind::CheckIn ? $record->keptSummary() : null)
+                    ->placeholder(__('—'))
                     ->wrap(),
                 TextColumn::make('undoneBy.name')
                     ->label('Undone by'),

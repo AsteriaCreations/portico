@@ -2,7 +2,9 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Enums\DeskUndoKind;
 use App\Filament\Concerns\TranslatesPageLabels;
+use App\Models\DeskUndo;
 use App\Models\Member;
 use App\Services\DeskUndoActivity;
 use App\Services\DeskUndoService;
@@ -20,8 +22,8 @@ use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 /**
- * The Desk Undo screen: take back a desk refund or a departure recorded by
- * mistake. Door+ sees only the last member they served; Manager+ can pick
+ * The Desk Undo screen: take back a desk refund, a departure, a sale or a
+ * whole check-in done by mistake. Door+ sees only the last member they served; Manager+ can pick
  * any member. The rules and the writes live in DeskUndoService; this page
  * resolves the member server-side, shows what can be undone, collects the
  * reason, and re-checks the gate.
@@ -162,11 +164,19 @@ class UndoAtDesk extends Page
 
                 $undos = $this->service()->undo($member, array_values($data['activities'] ?? []), auth()->user(), $data['reason']);
 
+                $voided = $undos->contains(fn (DeskUndo $undo): bool => $undo->kind === DeskUndoKind::CheckIn);
+
                 Notification::make()
                     ->title(__('Undone for :name', ['name' => $member->displayName()]))
                     ->body($this->service()->moneyInstruction($undos))
                     ->success()
                     ->persistent()
+                    // A voided visit is usually followed by a fresh check-in.
+                    ->actions($voided ? [
+                        Action::make('backToDesk')
+                            ->label(__('Back to the desk'))
+                            ->url(CheckIn::getUrl(['member' => $member->id])),
+                    ] : [])
                     ->send();
 
                 $this->form->fill([
