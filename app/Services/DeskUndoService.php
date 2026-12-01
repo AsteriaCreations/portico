@@ -10,12 +10,15 @@ use App\Filament\Admin\Resources\Members\MemberResource;
 use App\Models\AddOn;
 use App\Models\AddOnDayPass;
 use App\Models\Attendance;
+use App\Models\AttendanceBehaviorNote;
+use App\Models\CompRequest;
 use App\Models\DeskUndo;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\PaymentCorrection;
 use App\Models\PaymentMethod;
+use App\Models\PaymentMethodCorrection;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Voucher;
@@ -38,8 +41,14 @@ use Illuminate\Support\Facades\Notification as LaravelNotification;
  * note. Undoing a departure clears departed_at. Undoing a subscription sale
  * (every month of a bundle) or a day pass deletes those rows -- the one
  * sanctioned removal of a day pass -- refused while a visit still relies on
- * its coverage. Each undo also leaves a desk_undos row (what, how much, a
- * full snapshot, who and why), and the Owners are notified.
+ * its coverage, unless the check-in that used it is undone in the same go.
+ * Undoing a check-in voids the visit so they can check in fresh: the visit
+ * is deleted (its add-on lines and discount with it), and the histories
+ * that pointed at it -- a refund and its reversal, the refund's behavior
+ * note, a payment method correction -- move to the desk_undos row instead
+ * (desk_undo_id), so nothing is lost. Each undo also leaves a desk_undos
+ * row (what, how much, a full snapshot, who and why), and the Owners are
+ * notified.
  *
  * Door works within membership_settings.desk_refund_window_minutes of the
  * activity; Manager+ any time tonight. Money is only ever moved back while
@@ -90,6 +99,13 @@ class DeskUndoService
                 ->where('created_at', '>=', $since)
                 ->orderByDesc('created_at')->orderByDesc('id')
                 ->first(['member_id', 'created_at as at']),
+            // An undo keeps that member as the last one served, even after
+            // voiding the check-in that made them so.
+            DeskUndo::query()
+                ->where('undone_by', $staff->id)
+                ->where('created_at', '>=', $since)
+                ->orderByDesc('created_at')->orderByDesc('id')
+                ->first(['member_id', 'created_at as at']),
         ])->filter();
 
         $latest = $candidates->sortByDesc(fn ($row): string => (string) $row->getRawOriginal('at'))->first();
@@ -122,6 +138,7 @@ class DeskUndoService
             ->flatMap(fn (Attendance $visit): array => array_filter([
                 $this->refundActivity($visit, $user),
                 $this->departureActivity($visit, $user),
+                $this->checkInActivity($visit, $user),
             ]))
             ->merge($this->subscriptionActivities($member, $user))
             ->merge($this->dayPassActivities($member, $user))
@@ -142,6 +159,21 @@ class DeskUndoService
         $refusal = $this->memberRefusal($member, $by);
         abort_if($refusal !== null, 403, $refusal ?? '');
 
+        // Check-ins go first, so a subscription or day pass that only their
+        // visit used is free to undo by the time its turn comes.
+        $isCheckIn = fn (string $key): bool => str_starts_with($key, DeskUndoKind::CheckIn->value.':');
+        $keys = collect($keys)->unique()->sortBy(fn (string $key): int => $isCheckIn($key) ? 0 : 1)->values()->all();
+
+        foreach (array_filter($keys, $isCheckIn) as $key) {
+            $visitId = substr($key, strlen(DeskUndoKind::CheckIn->value) + 1);
+
+            abort_if(
+                in_array(DeskUndoKind::Refund->value.':'.$visitId, $keys, true) || in_array(DeskUndoKind::Departure->value.':'.$visitId, $keys, true),
+                422,
+                __('Undoing the check-in already takes care of its refund and departure. Untick those.'),
+            );
+        }
+
         // Read before the transaction: lockForAdmission() has to be its
         // first read (see CapacityService).
         MembershipSetting::current();
@@ -151,20 +183,23 @@ class DeskUndoService
 
             $undos = collect();
 
-            foreach (array_unique($keys) as $key) {
+            foreach ($keys as $key) {
                 // Re-read every time: an earlier undo in this same batch may
                 // have changed the visit (and occupancy) this one depends on.
                 $activity = $this->activitiesFor($member, $by)->firstWhere('key', $key);
 
                 abort_if($activity === null, 422, __('That can no longer be undone. Reload and try again.'));
                 abort_if($activity->refusal !== null, 422, $activity->refusal ?? '');
+                // Still set only when the check-in it covered wasn't ticked
+                // (a ticked one has already been undone above).
+                abort_if($activity->requiresKey !== null, 422, __('Tick the check-in it covered too, and undo them together.'));
 
                 $undos->push(match ($activity->kind) {
                     DeskUndoKind::Refund => $this->undoRefund($this->lockVisit($activity), $activity->refund, $by, $reason),
                     DeskUndoKind::Departure => $this->undoDeparture($this->lockVisit($activity), $by, $reason),
+                    DeskUndoKind::CheckIn => $this->undoCheckIn($this->lockVisit($activity), $by, $reason),
                     DeskUndoKind::Subscription => $this->undoSubscriptionSale($member, $activity->subscriptions, $by, $reason),
                     DeskUndoKind::DayPass => $this->undoDayPass($activity->dayPass, $by, $reason),
-                    default => abort(422, __('That can\'t be undone here yet.')),
                 });
             }
 
@@ -251,7 +286,7 @@ class DeskUndoService
         $months = $rows->map(fn (Subscription $row): string => $row->covered_month->isoFormat('MMM YYYY'))->implode(', ');
 
         $usedBy = Attendance::query()
-            ->with('event')
+            ->with(['event', 'registerShift'])
             ->where('member_id', $member->id)
             ->whereHas('event', fn ($event) => $event->where(fn ($inMonths) => $rows->each(
                 fn (Subscription $row) => $inMonths->orWhere(fn ($month) => $month
@@ -263,27 +298,59 @@ class DeskUndoService
                 : $covered->whereHas('addOns', fn ($line) => $line
                     ->where('add_on_id', $first->add_on_id)
                     ->where('covered_by', AddOnCoverageSource::Subscription)))
-            ->first();
+            ->get();
+
+        $checkIn = $this->coveringCheckIn($usedBy, $user);
 
         return new DeskUndoActivity(
             key: DeskUndoKind::Subscription->value.':'.$first->id,
             kind: DeskUndoKind::Subscription,
             label: __('Undo the :addon subscription sold for :months', ['addon' => $first->addOn->name, 'months' => $months]),
-            detail: __('Hand back :amount (:method). Those months are no longer paid for.', [
+            detail: $this->withCheckIn(__('Hand back :amount (:method). Those months are no longer paid for.', [
                 'amount' => MembershipSetting::formatMoney(Cents::toFloat($cents)),
                 'method' => $this->methodLabel($first->payment_method),
-            ]),
+            ]), $checkIn),
             refusal: match (true) {
                 $rows->contains(fn (Subscription $row): bool => Cents::of($row->voucher_coverage) > 0)
                     || Voucher::whereIn('subscription_id', $ids)->exists() => __('This subscription used voucher credit, so a Manager has to fix it.'),
                 PaymentCorrection::whereIn('subscription_id', $ids)->exists() => __('This subscription came from converting a paid entry, so a Manager has to fix it.'),
                 $rows->contains(fn (Subscription $row): bool => (bool) $row->registerShift?->closed_at) => __('The register shift it was sold on has closed, so it can\'t be undone here.'),
-                $usedBy !== null => __('The visit to :event used this subscription, so it can\'t be undone on its own.', ['event' => $usedBy->event->label()]),
+                $usedBy->isNotEmpty() && $checkIn === null => __('The visit to :event used this subscription, so it can\'t be undone on its own.', ['event' => $usedBy->first()->event->label()]),
                 $this->isPastWindow($first->created_at, $user) => $this->pastWindowMessage(),
                 default => null,
             },
             subscriptions: $rows,
+            requiresKey: $checkIn?->key,
         );
+    }
+
+    /**
+     * The check-in to undo along with a sale, when exactly one visit used
+     * the sale and that visit can itself be voided right now; else null.
+     *
+     * @param  Collection<int, Attendance>  $usedBy
+     */
+    private function coveringCheckIn(Collection $usedBy, User $user): ?DeskUndoActivity
+    {
+        if ($usedBy->count() !== 1) {
+            return null;
+        }
+
+        $visit = $usedBy->sole();
+
+        $isTonight = $visit->checked_in_at !== null
+            && Event::currentQuery()->whereKey($visit->event_id)->exists();
+
+        $checkIn = $isTonight ? $this->checkInActivity($visit, $user) : null;
+
+        return $checkIn?->refusal === null ? $checkIn : null;
+    }
+
+    private function withCheckIn(string $detail, ?DeskUndoActivity $checkIn): string
+    {
+        return $checkIn === null
+            ? $detail
+            : $detail.' '.__('The visit to :event used it, so undo that check-in with it.', ['event' => $checkIn->visit->event->label()]);
     }
 
     /**
@@ -299,33 +366,43 @@ class DeskUndoService
             ->where('created_at', '>=', now()->subHours(self::LAST_MEMBER_LOOKBACK_HOURS))
             ->orderBy('id')
             ->get()
-            ->map(fn (AddOnDayPass $pass): DeskUndoActivity => new DeskUndoActivity(
-                key: DeskUndoKind::DayPass->value.':'.$pass->id,
-                kind: DeskUndoKind::DayPass,
-                label: __('Undo the :addon day pass for :event', ['addon' => $pass->addOn->name, 'event' => $pass->event->label()]),
-                detail: __('Hand back :amount (:method).', [
-                    'amount' => MembershipSetting::formatMoney(Cents::toFloat(Cents::of($pass->amount_paid))),
-                    'method' => $this->methodLabel($pass->payment_method),
-                ]),
-                refusal: match (true) {
-                    (bool) $pass->registerShift?->closed_at => __('The register shift it was sold on has closed, so it can\'t be undone here.'),
-                    $this->dayPassIsUsed($pass) => __('The visit to :event used this day pass, so it can\'t be undone on its own.', ['event' => $pass->event->label()]),
-                    $this->isPastWindow($pass->created_at, $user) => $this->pastWindowMessage(),
-                    default => null,
-                },
-                dayPass: $pass,
-            ));
+            ->map(function (AddOnDayPass $pass) use ($user): DeskUndoActivity {
+                $usedBy = $this->dayPassUsedBy($pass);
+                $checkIn = $this->coveringCheckIn($usedBy, $user);
+
+                return new DeskUndoActivity(
+                    key: DeskUndoKind::DayPass->value.':'.$pass->id,
+                    kind: DeskUndoKind::DayPass,
+                    label: __('Undo the :addon day pass for :event', ['addon' => $pass->addOn->name, 'event' => $pass->event->label()]),
+                    detail: $this->withCheckIn(__('Hand back :amount (:method).', [
+                        'amount' => MembershipSetting::formatMoney(Cents::toFloat(Cents::of($pass->amount_paid))),
+                        'method' => $this->methodLabel($pass->payment_method),
+                    ]), $checkIn),
+                    refusal: match (true) {
+                        (bool) $pass->registerShift?->closed_at => __('The register shift it was sold on has closed, so it can\'t be undone here.'),
+                        $usedBy->isNotEmpty() && $checkIn === null => __('The visit to :event used this day pass, so it can\'t be undone on its own.', ['event' => $pass->event->label()]),
+                        $this->isPastWindow($pass->created_at, $user) => $this->pastWindowMessage(),
+                        default => null,
+                    },
+                    dayPass: $pass,
+                    requiresKey: $checkIn?->key,
+                );
+            });
     }
 
-    private function dayPassIsUsed(AddOnDayPass $pass): bool
+    /**
+     * @return Collection<int, Attendance>
+     */
+    private function dayPassUsedBy(AddOnDayPass $pass): Collection
     {
         return Attendance::query()
+            ->with(['event', 'registerShift'])
             ->where('member_id', $pass->member_id)
             ->where('event_id', $pass->event_id)
             ->whereHas('addOns', fn ($line) => $line
                 ->where('add_on_id', $pass->add_on_id)
                 ->where('covered_by', AddOnCoverageSource::DayPass))
-            ->exists();
+            ->get();
     }
 
     /**
@@ -450,6 +527,93 @@ class DeskUndoService
                 default => null,
             },
         );
+    }
+
+    private function checkInActivity(Attendance $visit, User $user): DeskUndoActivity
+    {
+        $paidCents = Cents::of($visit->amount_paid);
+        $money = $paidCents > 0
+            ? __('Hand back :amount (:method).', [
+                'amount' => MembershipSetting::formatMoney(Cents::toFloat($paidCents)),
+                'method' => $this->methodLabel($visit->payment_method),
+            ])
+            : __('No money changes hands.');
+
+        return new DeskUndoActivity(
+            key: DeskUndoKind::CheckIn->value.':'.$visit->id,
+            kind: DeskUndoKind::CheckIn,
+            visit: $visit,
+            label: __('Undo the check-in to :event', ['event' => $visit->event->label()]),
+            detail: __('Voids the visit so they can check in fresh.').' '.$money,
+            refusal: match (true) {
+                $visit->prepaid_ahead => __('This visit was paid ahead, so a Manager has to remove it.'),
+                // A Prepay or Comp List row exists before they arrive; a
+                // desk check-in creates the row as they're checked in.
+                $visit->created_at !== null && $visit->created_at->lt($visit->checked_in_at->copy()->subMinute()) => __('They were on the Prepay or Comp List, so a Manager has to remove this visit.'),
+                Cents::of($visit->voucher_coverage) > 0,
+                $visit->vouchers()->exists() => __('This visit used voucher credit, so a Manager has to fix it.'),
+                CompRequest::where('attendance_id', $visit->id)->exists() => __('This visit came from a comp request, so a Manager has to fix it.'),
+                $visit->paymentCorrections()->whereNotNull('subscription_id')->exists() => __('This visit\'s entry was converted into a subscription, so a Manager has to fix it.'),
+                $this->hasOwnBehaviorNote($visit) => __('This visit has a behavior note, so it can\'t be voided. Undo the refund or departure instead.'),
+                $paidCents > 0 && (bool) $visit->registerShift?->closed_at => __('Its register shift has closed, so it can\'t be undone here.'),
+                $this->isPastWindow($visit->checked_in_at, $user) => $this->pastWindowMessage(),
+                default => null,
+            },
+        );
+    }
+
+    /**
+     * A standing behavior note on the visit other than a desk refund's own
+     * note -- something staff wrote about the person, which voiding the
+     * visit would take off their record.
+     */
+    private function hasOwnBehaviorNote(Attendance $visit): bool
+    {
+        $refundNotes = $visit->paymentCorrections()
+            ->whereNull('subscription_id')
+            ->whereNull('reverses_payment_correction_id')
+            ->pluck('reason')
+            ->map(fn (string $reason): string => __('Refunded at the desk: :reason', ['reason' => $reason]))
+            ->all();
+
+        return $visit->activeBehaviorNotes()->whereNotIn('note', $refundNotes)->exists();
+    }
+
+    /**
+     * Deletes the visit (its add-on lines and discount cascade with it) and
+     * moves every history that pointed at it to the undo. Its shift is open
+     * (or nothing was paid), so the shift's expected takings drop by what's
+     * handed back.
+     */
+    private function undoCheckIn(Attendance $visit, User $by, string $reason): DeskUndo
+    {
+        $visit->load(['addOns', 'discount']);
+
+        $undo = DeskUndo::create([
+            'member_id' => $visit->member_id,
+            'event_id' => $visit->event_id,
+            'register_shift_id' => $visit->register_shift_id,
+            'kind' => DeskUndoKind::CheckIn,
+            'amount' => $visit->amount_paid,
+            'payment_method' => $visit->payment_method,
+            'snapshot' => [
+                ...$visit->attributesToArray(),
+                'add_ons' => $visit->addOns->map(fn ($line): array => $line->attributesToArray())->all(),
+                'discount' => $visit->discount?->attributesToArray(),
+            ],
+            'reason' => $reason,
+            'undone_by' => $by->id,
+        ]);
+
+        foreach ([PaymentCorrection::class, AttendanceBehaviorNote::class, PaymentMethodCorrection::class] as $history) {
+            $history::query()
+                ->where('attendance_id', $visit->id)
+                ->update(['attendance_id' => null, 'desk_undo_id' => $undo->id]);
+        }
+
+        $visit->delete();
+
+        return $undo;
     }
 
     private function undoRefund(Attendance $visit, PaymentCorrection $refund, User $by, string $reason): DeskUndo

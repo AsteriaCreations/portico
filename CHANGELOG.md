@@ -25,6 +25,15 @@ releases below could carry small breaking changes in a minor release.
   relies on it, when voucher credit paid for it, or for a subscription made by converting a paid
   entry. The rows are deleted with a full snapshot kept on the undo; this is the one place a day
   pass is ever removed.
+- Desk Undo can also undo a whole check-in: the visit is voided (deleted with a snapshot) so the
+  member can check in fresh, and staff hand back what it still holds, transaction fee included.
+  Works on a refunded visit too: its refund, the refund's reversal and behavior note, and any
+  payment method correction move to the undo (`desk_undo_id`, with `attendance_id` now nullable on
+  those three tables) instead of being lost, and show on the member's Desk undos tab. A subscription
+  or day pass that only this visit used is undone with it. Refused for a prepaid, Prepay or Comp
+  List, voucher-paid, comp-request or converted visit, or one with a behavior note of its own. The
+  success message links back to the desk with the member picked. The Payment corrections list now
+  labels a reversal "Refund undone". Needs a migration.
 
 - The Skills page takes two bulk uploads, each with a template and a check-only dry run: add skills
   to the catalog (Manager+), and tag members with active skills (Admin+, like tagging by hand).

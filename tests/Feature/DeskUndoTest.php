@@ -7,23 +7,29 @@ use App\Enums\EntryCoverageSource;
 use App\Enums\Role;
 use App\Filament\Admin\Pages\CheckIn;
 use App\Filament\Admin\Pages\UndoAtDesk;
+use App\Filament\Admin\Resources\PaymentCorrections\PaymentCorrectionResource;
 use App\Models\AddOn;
 use App\Models\AddOnDayPass;
 use App\Models\Attendance;
 use App\Models\AttendanceAddOn;
+use App\Models\AttendanceBehaviorNote;
 use App\Models\Category;
+use App\Models\CompRequest;
 use App\Models\DeskUndo;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\PaymentCorrection;
 use App\Models\PaymentMethod;
+use App\Models\PaymentMethodCorrection;
 use App\Models\Plan;
 use App\Models\RegisterShift;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Analytics\StaffAnalytics;
 use App\Services\CapacityService;
+use App\Services\CheckInRequest;
+use App\Services\CheckInService;
 use App\Services\DeskRefundService;
 use App\Services\DeskUndoService;
 use App\Services\RegisterShiftService;
@@ -138,7 +144,7 @@ test('a refunded visit offers the refund, not its departure', function () {
 
     $kinds = app(DeskUndoService::class)->activitiesFor($this->member, $this->door)->map(fn ($activity) => $activity->kind)->all();
 
-    expect($kinds)->toBe([DeskUndoKind::Refund]);
+    expect($kinds)->toBe([DeskUndoKind::Refund, DeskUndoKind::CheckIn]);
 });
 
 test('the last member is the newest desk write by this staffer', function () {
@@ -176,7 +182,7 @@ test('undoing a refund is refused when :dataset', function (Closure $setUp, User
     $setUp($this, $visit);
     $user = is_string($who) ? $this->{$who} : $who;
 
-    $activity = app(DeskUndoService::class)->activitiesFor($this->member, $user)->sole();
+    $activity = app(DeskUndoService::class)->activitiesFor($this->member, $user)->firstWhere('kind', DeskUndoKind::Refund);
 
     expect($activity->refusal)->toContain($message)
         ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$activity->key], $user, 'x'))->toThrow(HttpException::class)
@@ -195,7 +201,7 @@ test('a Manager can undo past the door window', function () {
     $visit = refundedVisit($this);
     PaymentCorrection::query()->update(['created_at' => now()->subHours(2)]);
 
-    expect(app(DeskUndoService::class)->activitiesFor($this->member, $this->manager)->sole()->refusal)->toBeNull();
+    expect(app(DeskUndoService::class)->activitiesFor($this->member, $this->manager)->firstWhere('kind', DeskUndoKind::Refund)->refusal)->toBeNull();
 });
 
 test('an undo needs a reason and the flag', function () {
@@ -353,8 +359,9 @@ describe('sales', function () {
             ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$activity->key], $this->door, 'x'))->toThrow(HttpException::class)
             ->and(Subscription::count())->toBe(1);
     })->with([
-        'tonight\'s visit used it' => [fn ($test) => undoVisit($test, overrides: [
-            'entry_coverage' => 40, 'entry_covered_by' => EntryCoverageSource::RegularSubscription, 'amount_paid' => 0, 'payment_method' => null,
+        // Paid ahead, so its check-in can't be undone alongside.
+        'a visit that can\'t be voided used it' => [fn ($test) => undoVisit($test, overrides: [
+            'entry_coverage' => 40, 'entry_covered_by' => EntryCoverageSource::RegularSubscription, 'amount_paid' => 0, 'payment_method' => null, 'prepaid_ahead' => true,
         ]), 'used this subscription'],
         'voucher credit paid for it' => [fn ($test, $row) => $row->update(['voucher_coverage' => 10]), 'voucher credit'],
         'its shift has closed' => [fn ($test) => $test->shift->update(['closed_at' => now()]), 'has closed'],
@@ -385,7 +392,7 @@ describe('sales', function () {
             ->and(app(RegisterShiftService::class)->cashReceivedCents($this->shift))->toBe($cashSold - 1500);
     });
 
-    test('a day pass is refused on its own once a visit used it', function () {
+    test('a day pass a visit used goes only together with that check-in', function () {
         $pass = sellDayPass($this);
         $visit = undoVisit($this);
         AttendanceAddOn::create([
@@ -395,7 +402,39 @@ describe('sales', function () {
 
         $activity = app(DeskUndoService::class)->activitiesFor($this->member, $this->door)->firstWhere('kind', DeskUndoKind::DayPass);
 
-        expect($activity->refusal)->toContain('used this day pass');
+        expect($activity->refusal)->toBeNull()
+            ->and($activity->requiresKey)->toBe('check_in:'.$visit->id)
+            ->and($activity->detail)->toContain('undo that check-in with it')
+            ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$activity->key], $this->door, 'x'))->toThrow(HttpException::class)
+            ->and(AddOnDayPass::count())->toBe(1);
+
+        // Passed in the "wrong" order on purpose: the check-in still goes first.
+        $undos = app(DeskUndoService::class)->undo($this->member, [$activity->key, 'check_in:'.$visit->id], $this->door, 'Wrong night');
+
+        expect($undos->map(fn ($undo) => $undo->kind)->all())->toBe([DeskUndoKind::CheckIn, DeskUndoKind::DayPass])
+            ->and(AddOnDayPass::count())->toBe(0)
+            ->and(Attendance::count())->toBe(0)
+            ->and(AttendanceAddOn::count())->toBe(0)
+            ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('Hand back $40.00 (Cash). Hand back $15.00 (Cash).');
+    });
+
+    test('a subscription tonight\'s visit used goes only together with that check-in', function () {
+        sellBundle($this, 1);
+        $visit = undoVisit($this, overrides: [
+            'entry_coverage' => 40, 'entry_covered_by' => EntryCoverageSource::RegularSubscription, 'amount_paid' => 0, 'payment_method' => null,
+        ]);
+
+        $activity = app(DeskUndoService::class)->activitiesFor($this->member, $this->door)->firstWhere('kind', DeskUndoKind::Subscription);
+
+        expect($activity->refusal)->toBeNull()
+            ->and($activity->requiresKey)->toBe('check_in:'.$visit->id)
+            ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$activity->key], $this->door, 'x'))->toThrow(HttpException::class);
+
+        app(DeskUndoService::class)->undo($this->member, ['check_in:'.$visit->id, $activity->key], $this->door, 'Wrong member');
+
+        expect(Subscription::count())->toBe(0)
+            ->and(Attendance::count())->toBe(0)
+            ->and(DeskUndo::count())->toBe(2);
     });
 
     test('a sale and a refund undo together in one go', function () {
@@ -406,5 +445,119 @@ describe('sales', function () {
 
         expect($undos)->toHaveCount(2)
             ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('Collect $40.00 (Cash) again. Hand back $15.00 (Cash).');
+    });
+});
+
+describe('check-in', function () {
+    test('voiding a paid check-in hands the money back and lets them check in fresh', function () {
+        $visit = undoVisit($this);
+        $cashPaid = app(RegisterShiftService::class)->cashReceivedCents($this->shift);
+
+        $undos = app(DeskUndoService::class)->undo($this->member, ['check_in:'.$visit->id], $this->door, 'Wrong event');
+
+        expect(Attendance::count())->toBe(0)
+            ->and($undos->sole()->kind)->toBe(DeskUndoKind::CheckIn)
+            ->and((float) $undos->sole()->amount)->toBe(40.0)
+            ->and($undos->sole()->snapshot['id'])->toBe($visit->id)
+            ->and($undos->sole()->keptSummary())->toBeNull()
+            ->and(app(RegisterShiftService::class)->cashReceivedCents($this->shift))->toBe($cashPaid - 4000)
+            ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('Hand back $40.00 (Cash).')
+            // Still their last member, so Door can finish the job.
+            ->and(app(DeskUndoService::class)->lastMemberFor($this->door)->id)->toBe($this->member->id);
+
+        app(CheckInService::class)->record($this->member, $this->event, $this->door, new CheckInRequest(paymentMethod: 'cash'), $this->shift);
+
+        expect(Attendance::where('member_id', $this->member->id)->count())->toBe(1);
+    });
+
+    test('voiding a refunded visit keeps its refund and note on the undo', function () {
+        $visit = refundedVisit($this);
+        $cashRefunded = app(RegisterShiftService::class)->cashReceivedCents($this->shift);
+
+        $undos = app(DeskUndoService::class)->undo($this->member, ['check_in:'.$visit->id], $this->door, 'Start over');
+        $undo = $undos->sole();
+        $refund = PaymentCorrection::sole();
+        $note = AttendanceBehaviorNote::sole();
+
+        expect(Attendance::count())->toBe(0)
+            ->and($refund->attendance_id)->toBeNull()
+            ->and($refund->desk_undo_id)->toBe($undo->id)
+            ->and($note->attendance_id)->toBeNull()
+            ->and($note->desk_undo_id)->toBe($undo->id)
+            ->and($undo->keptSummary())->toBe('1 payment correction, 1 behavior note')
+            ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('No money changes hands.')
+            ->and(app(RegisterShiftService::class)->cashReceivedCents($this->shift))->toBe($cashRefunded);
+    });
+
+    test('a refund undone then a check-in voided hands the money back once', function () {
+        $visit = refundedVisit($this);
+        app(DeskUndoService::class)->undo($this->member, ['refund:'.$visit->id], $this->door, 'Came back');
+        PaymentMethodCorrection::factory()->create(['attendance_id' => $visit->id]);
+
+        $undos = app(DeskUndoService::class)->undo($this->member, ['check_in:'.$visit->id], $this->door, 'Start over');
+
+        expect(PaymentCorrection::whereNull('attendance_id')->count())->toBe(2)
+            ->and($undos->sole()->keptSummary())->toBe('2 payment corrections, 1 behavior note, 1 payment method correction')
+            ->and(app(DeskUndoService::class)->moneyInstruction($undos))->toBe('Hand back $40.00 (Cash).');
+    });
+
+    test('a voided visit\'s corrections still show who and where on the list', function () {
+        $visit = refundedVisit($this);
+        app(DeskUndoService::class)->undo($this->member, ['check_in:'.$visit->id], $this->door, 'Start over');
+
+        $this->actingAs($this->owner)
+            ->get(PaymentCorrectionResource::getUrl())
+            ->assertSuccessful()
+            ->assertSee($this->member->username)
+            ->assertSee('Visit voided at the desk');
+    });
+
+    test('ticking a refund and its check-in together is refused', function () {
+        $visit = refundedVisit($this);
+
+        expect(fn () => app(DeskUndoService::class)->undo($this->member, ['refund:'.$visit->id, 'check_in:'.$visit->id], $this->door, 'x'))
+            ->toThrow(HttpException::class)
+            ->and(DeskUndo::count())->toBe(0);
+    });
+
+    test('voiding a check-in is refused when :dataset', function (Closure $setUp, string $who, string $message) {
+        $visit = undoVisit($this);
+        $setUp($this, $visit);
+
+        $activity = app(DeskUndoService::class)->activitiesFor($this->member, $this->{$who})->firstWhere('kind', DeskUndoKind::CheckIn);
+
+        expect($activity->refusal)->toContain($message)
+            ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$activity->key], $this->{$who}, 'x'))->toThrow(HttpException::class)
+            ->and(Attendance::count())->toBe(1);
+    })->with([
+        'it was paid ahead' => [fn ($test, $visit) => $visit->update(['prepaid_ahead' => true]), 'manager', 'paid ahead'],
+        'it came from the Comp List' => [fn ($test, $visit) => $visit->forceFill(['created_at' => now()->subHours(3)])->save(), 'manager', 'Comp List'],
+        'voucher credit paid for it' => [fn ($test, $visit) => $visit->update(['voucher_coverage' => 10]), 'manager', 'voucher credit'],
+        'it came from a comp request' => [fn ($test, $visit) => CompRequest::factory()->create([
+            'event_id' => $test->event->id, 'member_id' => $test->member->id, 'attendance_id' => $visit->id,
+        ]), 'manager', 'comp request'],
+        'its entry was converted' => [fn ($test, $visit) => PaymentCorrection::factory()->create(['attendance_id' => $visit->id]), 'manager', 'converted'],
+        'it has a behavior note of its own' => [fn ($test, $visit) => $visit->behaviorNotes()->create([
+            'note' => 'Rude to the door', 'created_by' => $test->manager->id,
+        ]), 'manager', 'behavior note'],
+        'its shift has closed' => [fn ($test) => $test->shift->update(['closed_at' => now()]), 'manager', 'has closed'],
+        'Door is past the window' => [fn ($test, $visit) => $visit->update(['checked_in_at' => now()->subMinutes(31)]), 'door', 'more than 30 minutes'],
+    ]);
+
+    test('the success message links back to the desk, which starts on the member', function () {
+        $visit = undoVisit($this);
+
+        Livewire::test(UndoAtDesk::class)
+            ->set('data.activities', ['check_in:'.$visit->id])
+            ->set('data.reason', 'Start over')
+            ->callAction('undo')
+            ->assertHasNoActionErrors();
+
+        expect(Attendance::count())->toBe(0);
+
+        Livewire::withQueryParams(['member' => $this->member->id])
+            ->test(CheckIn::class)
+            ->assertSet('data.member_id', $this->member->id)
+            ->assertSet('data.event_id', $this->event->id);
     });
 });

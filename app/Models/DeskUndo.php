@@ -6,6 +6,7 @@ use App\Enums\DeskUndoKind;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One activity undone on the Desk Undo screen. Written only by
@@ -46,5 +47,38 @@ class DeskUndo extends Model
     public function undoneBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'undone_by');
+    }
+
+    /**
+     * A voided check-in's histories, moved here from the deleted visit.
+     */
+    public function paymentCorrections(): HasMany
+    {
+        return $this->hasMany(PaymentCorrection::class);
+    }
+
+    public function behaviorNotes(): HasMany
+    {
+        return $this->hasMany(AttendanceBehaviorNote::class);
+    }
+
+    public function paymentMethodCorrections(): HasMany
+    {
+        return $this->hasMany(PaymentMethodCorrection::class);
+    }
+
+    /**
+     * What a voided check-in kept, for the member's Desk undos tab, e.g.
+     * "2 payment corrections, 1 behavior note". Null when nothing moved.
+     */
+    public function keptSummary(): ?string
+    {
+        $parts = collect([
+            ':count payment correction|:count payment corrections' => $this->paymentCorrections()->count(),
+            ':count behavior note|:count behavior notes' => $this->behaviorNotes()->count(),
+            ':count payment method correction|:count payment method corrections' => $this->paymentMethodCorrections()->count(),
+        ])->filter()->map(fn (int $count, string $phrase): string => trans_choice($phrase, $count));
+
+        return $parts->isEmpty() ? null : $parts->implode(', ');
     }
 }

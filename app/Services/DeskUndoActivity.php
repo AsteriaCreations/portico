@@ -14,7 +14,9 @@ use Illuminate\Support\Collection;
  * `key` identifies it in the form (kind plus the row it starts from);
  * `refusal` is why it can't be undone right now, or null when it can. A
  * refund or departure has its visit; a subscription sale its rows (one per
- * month of a bundle); a day pass its pass.
+ * month of a bundle); a day pass its pass. `requiresKey` names another
+ * activity that has to be undone in the same go -- the check-in that a
+ * subscription or day pass covered.
  */
 final readonly class DeskUndoActivity
 {
@@ -31,5 +33,6 @@ final readonly class DeskUndoActivity
         public ?PaymentCorrection $refund = null,
         public ?Collection $subscriptions = null,
         public ?AddOnDayPass $dayPass = null,
+        public ?string $requiresKey = null,
     ) {}
 }

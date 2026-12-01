@@ -26,17 +26,25 @@ class PaymentCorrectionsTable
                     ->label('When')
                     ->dateTime()
                     ->sortable(),
+                // A visit voided on the Desk Undo screen is gone; its
+                // corrections hang off the undo instead.
                 TextColumn::make('attendance.member.username')
                     ->label('Member')
+                    ->state(fn (PaymentCorrection $record): ?string => ($record->attendance ?? $record->deskUndo)?->member?->username)
                     ->searchable(),
                 TextColumn::make('attendance.event.name')
-                    ->label('Event'),
-                // No subscription = a desk refund (DeskRefundService).
+                    ->label('Event')
+                    ->state(fn (PaymentCorrection $record): ?string => ($record->attendance ?? $record->deskUndo)?->event?->name)
+                    ->description(fn (PaymentCorrection $record): ?string => $record->desk_undo_id ? __('Visit voided at the desk') : null),
+                // No subscription = a desk refund (DeskRefundService), or the
+                // Desk Undo screen taking one back.
                 TextColumn::make('kind')
                     ->label('Kind')
-                    ->state(fn (PaymentCorrection $record): string => $record->subscription_id === null
-                        ? __('Desk refund')
-                        : __('Converted to subscription')),
+                    ->state(fn (PaymentCorrection $record): string => match (true) {
+                        $record->subscription_id !== null => __('Converted to subscription'),
+                        $record->reverses_payment_correction_id !== null => __('Refund undone'),
+                        default => __('Desk refund'),
+                    }),
                 TextColumn::make('old_amount_paid')
                     ->label('Visit paid before')
                     ->money(),

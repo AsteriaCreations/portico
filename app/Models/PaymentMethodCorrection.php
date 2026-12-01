@@ -36,6 +36,15 @@ class PaymentMethodCorrection extends Model
         return $this->belongsTo(Attendance::class);
     }
 
+    /**
+     * Set (with attendance_id cleared) when the Desk Undo screen voided the
+     * visit this correction was on.
+     */
+    public function deskUndo(): BelongsTo
+    {
+        return $this->belongsTo(DeskUndo::class);
+    }
+
     public function registerShift(): BelongsTo
     {
         return $this->belongsTo(RegisterShift::class);

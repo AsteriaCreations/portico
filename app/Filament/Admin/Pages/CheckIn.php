@@ -164,8 +164,13 @@ class CheckIn extends Page implements HasTable
 
     public function mount(): void
     {
+        // ?member= (the Desk Undo screen's "Back to the desk" after voiding
+        // a visit) starts the desk on that member, as if just picked.
+        $member = Member::find(request()->integer('member') ?: null);
+
         $this->form->fill([
-            'event_id' => static::defaultEventId(),
+            'member_id' => $member?->id,
+            'event_id' => ($member ? static::tonightsEventIdFor($member->id) : null) ?? static::defaultEventId(),
         ]);
 
         $this->registerId = auth()->user()->default_register_id;
