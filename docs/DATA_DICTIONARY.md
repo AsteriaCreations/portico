@@ -26,7 +26,9 @@ disagree, the migration wins, and this page needs fixing.
    `ban_exceptions`, `member_status_changes`, `member_username_changes`,
    `attendance_behavior_notes`, `behavior_note_retractions`, `miscellaneous_payments`, `add_on_day_passes`,
    `attendance_add_ons`, `attendance_discounts`, `member_paperwork`, `watchlist_reviews`, `payment_corrections`,
-   `payment_method_corrections`, `visit_removals`, `instructor_payouts`, `register_drops`, `cash_exchanges`.
+   `payment_method_corrections`, `visit_removals`, `desk_undos`, `instructor_payouts`, `register_drops`, `cash_exchanges`.
+   The one exception: Desk Undo deletes an `add_on_day_passes` row sold by mistake (while its
+   shift is open), keeping a full copy in `desk_undos.snapshot`.
 5. **Attendance rows are price snapshots.** Each row stores what was charged that night.
    Changing an event's fee or a plan's price later never rewrites old rows. Report from the row,
    not from today's prices.
@@ -196,6 +198,7 @@ automatically after an event to comp-listed members who arrived (`comp_reasons.g
 | `payment_corrections` | A same-night paid entry converted into a subscription, or a desk refund soon after check-in (`subscription_id` empty; see below) | `old_amount_paid`, `new_amount_paid`, `subscription_amount`, `net_amount` |
 | `payment_method_corrections` | A visit's payment method fixed at the desk, amount unchanged (`old_payment_method` → `new_payment_method`); the visit row itself now carries the new method | `amount` (informational; already in the visit's `amount_paid`) |
 | `visit_removals` | A deleted visit, a copy of what it had paid | `amount_paid` |
+| `desk_undos` | One activity taken back on the Desk Undo screen: `kind` = `refund`, `departure`, `subscription`, `day_pass` or `check_in`; `snapshot` (JSON) is the undone row as it was; `reason`, `undone_by`, `register_shift_id` | `amount` (money handed back, or collected again for an undone refund), `payment_method` |
 | `instructor_payouts` | Cash paid to an event's instructor out of the drawer (signed; corrections are further rows) | `amount` (`calculated_amount` = what the rule suggested) |
 | `register_drops` | Cash taken out of the drawer mid-shift | `amount` |
 | `cash_exchanges` | Cash handed out of the drawer to someone who paid the same electronically (e.g. Venmo for change). Not revenue (signed; corrections are further rows) | `amount` = cash out; `amount + fee` = received by `payment_method` |
@@ -206,7 +209,16 @@ is created (`subscription_id`), and the correction row keeps the before/after. R
 stay right if you sum `attendance` + `subscriptions` as they are now. A row with no
 `subscription_id` is a **desk refund**: the visit's `amount_paid` went to 0 and `net_amount` is
 the negative amount handed back. The visit is still there (marked departed), so count it as a
-visit but not as paid.
+visit but not as paid. An undone refund is a further row with `reverses_payment_correction_id`
+pointing at the refund (positive `net_amount`, visit paid again): a visit counts as refunded only
+while its refund has no such reversal.
+
+**Desk undos:** a subscription, day pass or visit undone at the desk is deleted, and its
+`desk_undos` row keeps a copy. It only happens while that row's shift is open, so the money went
+back out of the same drawer and nothing needs adding back. When a visit is voided, its
+`payment_corrections`, `attendance_behavior_notes` and `payment_method_corrections` rows lose
+their `attendance_id` (now NULL) and point at the undo through `desk_undo_id` instead; join
+through `desk_undos` for their member and event.
 
 **Visit removals:** a removed visit's `attendance` row is deleted, and a `visit_removals` row
 keeps a copy (member, event, amount, method, shift). `after_shift_closed = 1` means the money

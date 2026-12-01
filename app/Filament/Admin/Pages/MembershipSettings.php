@@ -378,7 +378,7 @@ class MembershipSettings extends Page
                             ->required(),
                         TextInput::make('desk_refund_window_minutes')
                             ->label('Desk refund window (minutes)')
-                            ->helperText(__('How long after someone checks in the Check-In Desk can still refund their visit with "Refund visit". After that, a Manager handles it. Only matters while "Door can refund a visit soon after check-in" is on (Feature Flags).'))
+                            ->helperText(__('How long after someone checks in the Check-In Desk can still refund their visit with "Refund visit", and how long Door staff can use Desk Undo on it. After that, a Manager handles it. Only matters while "Door can refund a visit soon after check-in" or "Desk Undo screen" is on (Feature Flags).'))
                             ->numeric()
                             ->integer()
                             ->minValue(1)
