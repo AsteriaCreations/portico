@@ -16,6 +16,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -167,7 +168,7 @@ class EventForm
                     ->default(null),
                 TextInput::make('entry_fee')
                     ->label('Entry fee')
-                    ->helperText(__('0 for a pool-only event.'))
+                    ->helperText(__('0 for a pool-only event. Not used once the event has price tiers.'))
                     ->required()
                     ->numeric()
                     ->minValue(0)
@@ -175,6 +176,34 @@ class EventForm
                     ->rule('decimal:0,2')
                     ->prefix('$')
                     ->default(0),
+                // A relationship Repeater only saves through a page's
+                // saveRelationships(), like add_on_ids below -- so it's left
+                // off duplicateAction(), and EventDuplicator copies the
+                // source event's tiers itself.
+                Repeater::make('priceBands')
+                    ->label(__('Price tiers'))
+                    ->relationship()
+                    ->orderColumn('sort_order')
+                    ->schema([
+                        TextInput::make('name')
+                            ->label(__('Tier'))
+                            ->required()
+                            ->maxLength(60)
+                            ->distinct(),
+                        TextInput::make('price')
+                            ->required()
+                            ->numeric()
+                            ->minValue(0)
+                            ->step(0.01)
+                            ->rule('decimal:0,2')
+                            ->prefix('$'),
+                    ])
+                    ->columns(2)
+                    ->defaultItems(0)
+                    ->addActionLabel(__('Add a price tier'))
+                    ->helperText(__('Optional, for an event with more than one price (e.g. a sliding scale). With tiers, the desk must ask which one the patron is paying, and the entry fee above is never offered. A subscription\'s credit comes off whichever tier they pick. The kiosk sends these patrons to the desk.'))
+                    ->visible($includeAddOnSelection)
+                    ->columnSpanFull(),
                 TextInput::make('comped_entry_fee')
                     ->label('Staff entry fee')
                     ->helperText(__('Leave blank for free entry. Set an amount to charge comped categories (Owner, Manager, Emeritus, Staff) a reduced entry at this event.'))

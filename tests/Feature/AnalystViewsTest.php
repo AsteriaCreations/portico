@@ -26,6 +26,7 @@ function analystViewColumns(): array
             'id', 'member_id', 'event_id', 'checked_in_by', 'checked_in_at', 'departed_at', 'entry_fee',
             'entry_coverage', 'entry_covered_by', 'voucher_coverage', 'amount_paid', 'payment_method',
             'comp_reason_id', 'register_shift_id', 'prepaid_ahead', 'created_at', 'updated_at',
+            'price_band_id', 'price_band_name',
         ],
         'analyst_member_status_changes' => ['id', 'member_id', 'status', 'value', 'changed_by', 'created_at'],
         'analyst_comp_requests' => [

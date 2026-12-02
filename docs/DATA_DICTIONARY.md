@@ -101,13 +101,24 @@ One row per event night. Several events can share a date.
 | `starts_at`, `ends_at` | Times; `ends_at` may be the next day for an event that runs past midnight. |
 | `checkin_closes_at` | When the desk and kiosk stopped taking new check-ins for this event. Defaults to an hour before `ends_at` for an event running past midnight, 30 minutes otherwise (both set in Membership Settings). Blank only on events that had ended before this column existed. |
 | `name`, `event_type_id` | Label; `event_types` is an analytics taxonomy (Social, Class, …) and has no effect on price. |
-| `entry_fee`, `pool_fee` | Price at the door *as currently set*. For what people actually paid, use `attendance`. |
+| `entry_fee`, `pool_fee` | Price at the door *as currently set*. For what people actually paid, use `attendance`. On an event with price tiers (`event_price_bands`), `entry_fee` is never charged. |
 | `workday_voucher_amount`, `workday_min_hours` | Set together on a workday event: an attendee whose `departed_at` is at least `workday_min_hours` after `checked_in_at` is granted a voucher of `workday_voucher_amount` once the event ends (a `vouchers` row with that `attendance_id`). Both blank = an ordinary event. |
 | `comped_entry_fee` | What comped categories (Owner, Manager, Emeritus, Staff) pay for entry at this event. Blank = free. Their attendance rows still say `entry_covered_by = 'comp'`, with `entry_coverage` below `entry_fee`. |
 | `door_prepay_enabled` | Desk may sell it before the night. |
 | `showrunner_id`, `host_id` | → `members`. Host gets in free automatically. |
 | `comp_list_due_at` | Reminder date only. |
 | `archived_at`, `archived_by` | Archived events are hidden from the desk but remain in history. Usually keep them in reports. |
+
+### `event_price_bands`
+Optional named entry prices for one event (e.g. "Sliding scale" $20, "Supporter" $60). An event
+with any is priced only from them: the desk must pick the tier the patron pays, and
+`events.entry_fee` is never charged. A subscription's credit comes off whichever tier was picked.
+
+| Column | Meaning |
+|---|---|
+| `event_id` | → `events`. Deleted with the event. |
+| `name`, `price` | The tier as currently set. For what a visit was sold at, use `attendance.price_band_name` and `attendance.entry_fee`. |
+| `sort_order` | Display order. |
 
 ### `attendance`
 One row per member per event: a visit, or a prepaid visit not yet used. **The central fact
@@ -117,7 +128,8 @@ table.**
 |---|---|
 | `checked_in_at` | When they arrived. **NULL = prepaid or comp-listed but not (yet) arrived.** Filter `checked_in_at IS NOT NULL` for "attended". |
 | `departed_at` | When staff recorded them leaving (not always recorded). |
-| `entry_fee` | The event's entry fee at the time. |
+| `entry_fee` | The event's entry fee at the time, or the price tier's price on a tiered event. |
+| `price_band_id`, `price_band_name` | The price tier the visit was sold at (→ `event_price_bands`), and its name then. Both NULL on an event without tiers. `price_band_id` goes NULL if the tier is later deleted, and the name stays. Comp List visits record the event's cheapest tier. |
 | `entry_coverage` | How much of `entry_fee` was waived. |
 | `entry_covered_by` | Why: `none`, `comp` (comped category), `regular_subscription`, `event_comp` (manager waived this visit), `host`, `private_rental` (one of the spots the renter paid for), `legacy_import`. |
 | `voucher_coverage` | Amount paid with voucher credit (not money). |

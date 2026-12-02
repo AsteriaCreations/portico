@@ -143,8 +143,10 @@ class CompListRelationManager extends RelationManager
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $member = Member::findOrFail($data['member_id']);
+                        // The comp waives entry, so a tiered event records its
+                        // cheapest tier (null on an event without tiers).
                         $breakdown = app(PricingService::class)->applyEventComp(
-                            app(PricingService::class)->price($member, $this->getOwnerRecord())
+                            app(PricingService::class)->price($member, $this->getOwnerRecord(), $this->getOwnerRecord()->cheapestPriceBand())
                         );
 
                         return [
@@ -159,7 +161,7 @@ class CompListRelationManager extends RelationManager
                     // untouched by the comp) is its own attendance_add_ons
                     // row, same as CheckIn::checkInAction()'s own transaction.
                     ->after(function (Attendance $record): void {
-                        $breakdown = app(PricingService::class)->price($record->member, $this->getOwnerRecord());
+                        $breakdown = app(PricingService::class)->price($record->member, $this->getOwnerRecord(), $record->priceBand);
 
                         foreach ($breakdown->addOnAttendanceRows() as $row) {
                             AttendanceAddOn::create(['attendance_id' => $record->id, ...$row]);

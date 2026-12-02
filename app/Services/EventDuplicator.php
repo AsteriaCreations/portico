@@ -69,6 +69,7 @@ class EventDuplicator
 
         DB::transaction(function () use ($source, $data, $repeat, $count, $first, &$created, &$skipped): void {
             $addOnIds = $source->addOns()->pluck('add_ons.id');
+            $priceBands = $source->priceBands()->get(['name', 'price', 'sort_order']);
 
             foreach ($this->datesFor($first, $repeat, $count) as $date) {
                 $exists = Event::whereDate('event_date', $date)
@@ -93,6 +94,7 @@ class EventDuplicator
                     'comp_list_due_at' => static::shift($data['comp_list_due_at'] ?? null, $days),
                 ]);
                 $event->addOns()->sync($addOnIds);
+                $event->priceBands()->createMany($priceBands->map(fn ($band): array => $band->only(['name', 'price', 'sort_order']))->all());
                 app(ShiftSlotService::class)->copyShifts($source, $event);
 
                 $created++;

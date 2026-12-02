@@ -6,6 +6,7 @@ use App\Enums\AddOnCoverageSource;
 use App\Enums\EntryCoverageSource;
 use App\Models\AddOn;
 use App\Models\Event;
+use App\Models\EventPriceBand;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\PrivateRental;
@@ -23,7 +24,10 @@ use Illuminate\Support\Collection;
  */
 class PricingService
 {
-    public function price(Member $member, Event $event): PriceBreakdown
+    /**
+     * @param  EventPriceBand|null  $band  required when the event has price tiers -- see entryFeeCentsFor()
+     */
+    public function price(Member $member, Event $event, ?EventPriceBand $band = null): PriceBreakdown
     {
         $month = $event->event_date->clone()->startOfMonth();
         $entry = AddOn::entry();
@@ -41,6 +45,7 @@ class PricingService
             subscribableAddOns: $subscribable,
             activeAddOnSubscriptionIds: $subscribable->filter(fn (AddOn $addOn) => $member->hasActiveSubscriptionFor($addOn, $month))->pluck('id')->all(),
             addOnDayPassIds: $subscribable->filter(fn (AddOn $addOn) => $member->hasDayPassFor($addOn, $event))->pluck('id')->all(),
+            band: $band,
         );
     }
 
@@ -55,7 +60,7 @@ class PricingService
      *
      * @param  int[]  $addOnSubscriptionIdsSelected  add-on IDs staff have picked a subscription duration for on the live pricing form
      */
-    public function previewWithSelections(Member $member, Event $event, bool $regularSelected, array $addOnSubscriptionIdsSelected = []): PriceBreakdown
+    public function previewWithSelections(Member $member, Event $event, bool $regularSelected, array $addOnSubscriptionIdsSelected = [], ?EventPriceBand $band = null): PriceBreakdown
     {
         $month = $event->event_date->clone()->startOfMonth();
         $entry = AddOn::entry();
@@ -72,6 +77,7 @@ class PricingService
             subscribableAddOns: $subscribable,
             activeAddOnSubscriptionIds: $subscribable->filter(fn (AddOn $addOn) => in_array($addOn->id, $addOnSubscriptionIdsSelected, true) || $member->hasActiveSubscriptionFor($addOn, $month))->pluck('id')->all(),
             addOnDayPassIds: $subscribable->filter(fn (AddOn $addOn) => $member->hasDayPassFor($addOn, $event))->pluck('id')->all(),
+            band: $band,
         );
     }
 
@@ -80,9 +86,9 @@ class PricingService
      * @param  int[]  $activeAddOnSubscriptionIds
      * @param  int[]  $addOnDayPassIds
      */
-    private function build(Member $member, Event $event, bool $regularActive, Collection $subscribableAddOns, array $activeAddOnSubscriptionIds, array $addOnDayPassIds): PriceBreakdown
+    private function build(Member $member, Event $event, bool $regularActive, Collection $subscribableAddOns, array $activeAddOnSubscriptionIds, array $addOnDayPassIds, ?EventPriceBand $band): PriceBreakdown
     {
-        $entryFee = Cents::of($event->entry_fee);
+        $entryFee = $this->entryFeeCentsFor($event, $band);
 
         if ($member->category->is_comped) {
             $addOnLines = $subscribableAddOns
@@ -107,6 +113,8 @@ class PricingService
                 addOnLines: $addOnLines,
                 voucherCoverageCents: 0,
                 amountPaidCents: $compedDue,
+                priceBandId: $band?->id,
+                priceBandName: $band?->name,
             );
         }
 
@@ -159,7 +167,32 @@ class PricingService
             addOnLines: $addOnLines,
             voucherCoverageCents: 0,
             amountPaidCents: $amountPaid,
+            priceBandId: $band?->id,
+            priceBandName: $band?->name,
         );
+    }
+
+    /**
+     * The entry fee a visit is priced at: the chosen tier's price, or the
+     * event's entry_fee when it has no tiers. A tiered event priced without
+     * a tier (or with another event's) throws rather than falling back to
+     * entry_fee, so no path can quietly sell the "door price".
+     */
+    private function entryFeeCentsFor(Event $event, ?EventPriceBand $band): int
+    {
+        if ($band !== null) {
+            if ((int) $band->event_id !== (int) $event->id) {
+                throw new PriceBandRequired("Price tier {$band->id} belongs to another event, not event {$event->id}.");
+            }
+
+            return Cents::of($band->price);
+        }
+
+        if ($event->hasPriceBands()) {
+            throw new PriceBandRequired("Event {$event->id} has price tiers; pick one before pricing it.");
+        }
+
+        return Cents::of($event->entry_fee);
     }
 
     /**
@@ -203,6 +236,8 @@ class PricingService
             addOnLines: $breakdown->addOnLines,
             voucherCoverageCents: $breakdown->voucherCoverageCents,
             amountPaidCents: max(0, $breakdown->amountPaidCents - ($breakdown->entryFeeCents - $breakdown->entryCoverageCents)),
+            priceBandId: $breakdown->priceBandId,
+            priceBandName: $breakdown->priceBandName,
         );
     }
 
@@ -234,6 +269,8 @@ class PricingService
             addOnLines: $breakdown->addOnLines,
             voucherCoverageCents: $breakdown->voucherCoverageCents,
             amountPaidCents: max(0, $breakdown->amountPaidCents - $appliedCents),
+            priceBandId: $breakdown->priceBandId,
+            priceBandName: $breakdown->priceBandName,
         );
     }
 
@@ -256,6 +293,8 @@ class PricingService
             addOnLines: $breakdown->addOnLines,
             voucherCoverageCents: $applied,
             amountPaidCents: $breakdown->amountPaidCents - $applied,
+            priceBandId: $breakdown->priceBandId,
+            priceBandName: $breakdown->priceBandName,
         );
     }
 

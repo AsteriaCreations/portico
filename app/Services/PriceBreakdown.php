@@ -22,6 +22,9 @@ final readonly class PriceBreakdown
         public array $addOnLines,
         public int $voucherCoverageCents,
         public int $amountPaidCents,
+        // The price tier entryFeeCents came from; null on an event without tiers.
+        public ?int $priceBandId = null,
+        public ?string $priceBandName = null,
     ) {}
 
     /**
@@ -34,6 +37,8 @@ final readonly class PriceBreakdown
     {
         return [
             'entry_fee' => Cents::toDecimal($this->entryFeeCents),
+            'price_band_id' => $this->priceBandId,
+            'price_band_name' => $this->priceBandName,
             'entry_coverage' => Cents::toDecimal($this->entryCoverageCents),
             'entry_covered_by' => $this->entryCoveredBy,
             'voucher_coverage' => Cents::toDecimal($this->voucherCoverageCents),

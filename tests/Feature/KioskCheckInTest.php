@@ -300,3 +300,11 @@ test('the kiosk rate limit comes from Membership Settings', function () {
     }
     scanAtKiosk($this, 'not-a-real-code')->assertTooManyRequests();
 });
+
+test('a tiered event sends even a fully covered subscriber to the desk to pick a price', function () {
+    $this->event->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+
+    scanAtKiosk($this, $this->member->kiosk_token)->assertJson(['status' => 'see_staff']);
+
+    expect(Attendance::count())->toBe(0);
+});

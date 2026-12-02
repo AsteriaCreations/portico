@@ -93,6 +93,13 @@ class StaffLoginCheckInService
             return;
         }
 
+        // The patron picks a tier at the desk; this can't ask.
+        if ($event->hasPriceBands()) {
+            $this->sendToDesk($user, $member, $event, __(':event has more than one price: pick yours at the desk.', ['event' => $event->name]), __('Tiered event: pick a price tier.'));
+
+            return;
+        }
+
         $dueCents = $this->pricing->price($member, $event)->amountPaidCents;
         if ($dueCents > 0) {
             $due = MembershipSetting::formatMoney(Cents::toFloat($dueCents));

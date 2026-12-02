@@ -85,6 +85,20 @@ class CheckInService
                 );
             }
 
+            // A tiered event is priced only from the tier the desk picked, and
+            // only one of this event's own: a missing or forged id refuses
+            // the check-in rather than falling back to the entry fee.
+            $band = null;
+            if ($event->hasPriceBands()) {
+                $band = filled($request->priceBandId) ? $event->priceBands()->whereKey($request->priceBandId)->first() : null;
+                if ($band === null) {
+                    throw new CheckInRefused(
+                        __('Pick a price tier — check-in not saved.'),
+                        __("This event has more than one price. Ask which one they're paying, pick it, and check in again. Nothing was recorded or charged."),
+                    );
+                }
+            }
+
             $month = $event->event_date->clone()->startOfMonth();
             // All money in cents -- see App\Support\Cents.
             $subscriptionTotal = 0;
@@ -166,7 +180,7 @@ class CheckInService
                 $subscriptionTotal += $bundleRows->sum(fn (Subscription $row) => Cents::of($row->amount_paid));
             }
 
-            $breakdown = app(PricingService::class)->price($member, $event);
+            $breakdown = app(PricingService::class)->price($member, $event, $band);
 
             // Re-fetched server-side, never trusted from the
             // submitted names/prices — same defense-in-depth as

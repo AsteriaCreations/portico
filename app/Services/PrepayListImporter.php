@@ -38,6 +38,7 @@ class PrepayListImporter
         for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
             $identifier = trim((string) $sheet->getCell("A{$row}")->getValue());
             $overrideRaw = trim((string) $sheet->getCell("B{$row}")->getValue());
+            $bandRaw = trim((string) $sheet->getCell("C{$row}")->getValue());
 
             if ($identifier === '') {
                 $log[] = "row {$row}: blank member identifier, skipped";
@@ -78,13 +79,27 @@ class PrepayListImporter
                 $override = Cents::toDecimal(Cents::of($overrideRaw));
             }
 
+            // A tiered event needs the tier paid, by name (any case) in
+            // column C -- never guessed. Ignored on an event without tiers.
+            $band = null;
+            if ($event->hasPriceBands()) {
+                $band = $bandRaw === '' ? null : $event->priceBands->first(fn ($candidate) => mb_strtolower($candidate->name) === mb_strtolower($bandRaw));
+                if ($band === null) {
+                    $log[] = $bandRaw === ''
+                        ? "row {$row}: {$member->username} has no price tier in column C, skipped"
+                        : "row {$row}: no price tier named '{$bandRaw}' on this event, skipped";
+
+                    continue;
+                }
+            }
+
             if (! $capacityService->hasRoom($event->event_date)) {
                 $log[] = "row {$row} onward: building at capacity, remaining rows skipped";
 
                 break;
             }
 
-            $breakdown = app(PricingService::class)->price($member, $event);
+            $breakdown = app(PricingService::class)->price($member, $event, $band);
             $attrs = $breakdown->toAttendanceAttributes();
 
             if ($override !== null) {

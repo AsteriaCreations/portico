@@ -12,6 +12,17 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- Price tiers: an event can have several named entry prices (e.g. "Sliding scale" $20, "Supporter"
+  $60), added on the event form. A tiered event is priced only from the tier the patron picks;
+  its entry fee is never offered. At the Check-In Desk a "Price tier" picker appears under Event,
+  empty for each new member, and the desk shows no Due and no Check in button until one is picked.
+  The server refuses a check-in without one. A subscription's credit comes off whichever tier is
+  picked. The Prepay List and Attendance tabs require a tier too; the prepay bulk upload takes the
+  tier's name in column C, and skips and logs a row without a valid one. The Comp List and approved
+  comp requests record the cheapest tier. The kiosk and sign-in check-in send these patrons to the
+  desk. Each visit keeps its tier (`attendance.price_band_id` and `price_band_name`, also in
+  `analyst_attendance`), and Duplicate copies an event's tiers. Needs a migration; the limited
+  analyst account needs the new `event_price_bands` grant (DEPLOYMENT.md §4a).
 - A Desk Undo screen (and an "Undo…" button on the Check-In Desk) takes back a desk mistake on
   the last member you served: a refund given by mistake checks them back in, paid (a reversing
   payment correction, with the refund's behavior note retracted), and a departure recorded by

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Role;
 use App\Filament\Admin\Resources\IssueReports\IssueReportResource;
 use App\Models\Event;
+use App\Models\EventPriceBand;
 use App\Models\IssueReport;
 use App\Models\Member;
 use App\Models\MembershipSetting;
@@ -51,6 +52,7 @@ class IssueReportService
         array $pricingData,
         ?PriceBreakdown $livePrice,
         array $desk,
+        ?EventPriceBand $priceBand = null,
     ): IssueReport {
         $snapshot = [
             'page' => 'check-in',
@@ -63,7 +65,8 @@ class IssueReportService
             'event' => $event ? $this->eventSnapshot($event) : null,
             'member' => $member ? $this->memberSnapshot($member, $event) : null,
             'admission' => $member && $event ? $this->admissionSnapshot($member, $event) : null,
-            'price_before_choices' => $member && $event ? $this->priceSnapshot(app(PricingService::class)->price($member, $event)) : null,
+            // A tiered event can't be priced until the desk picks a tier.
+            'price_before_choices' => $member && $event && ($priceBand || ! $event->hasPriceBands()) ? $this->priceSnapshot(app(PricingService::class)->price($member, $event, $priceBand)) : null,
             'price_with_choices' => $livePrice ? $this->priceSnapshot($livePrice) : null,
             'existing_visit' => $member && $event ? $this->existingVisitSnapshot($member, $event) : null,
             'capacity' => [

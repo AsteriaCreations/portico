@@ -262,6 +262,8 @@ test('breakdown maps cleanly onto attendance snapshot columns, entry and add-on 
 
     expect($breakdown->toAttendanceAttributes())->toBe([
         'entry_fee' => '8.00',
+        'price_band_id' => null,
+        'price_band_name' => null,
         'entry_coverage' => '8.00',
         'entry_covered_by' => EntryCoverageSource::RegularSubscription,
         'voucher_coverage' => '0.00',

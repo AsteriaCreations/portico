@@ -116,8 +116,10 @@ class CompRequestsRelationManager extends RelationManager
                 $compReasonId = $record->comp_reason_id ?? ($data['comp_reason_id'] ?? null);
                 abort_if($compReasonId === null, 422);
 
+                // The comp waives entry, so a tiered event records its
+                // cheapest tier (null on an event without tiers).
                 $breakdown = app(PricingService::class)->applyEventComp(
-                    app(PricingService::class)->price($record->member, $event)
+                    app(PricingService::class)->price($record->member, $event, $event->cheapestPriceBand())
                 );
 
                 $attendance = Attendance::create([

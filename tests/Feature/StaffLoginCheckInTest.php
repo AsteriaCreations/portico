@@ -232,3 +232,12 @@ test('a prepaid visit not yet arrived asks the desk to mark them arrived', funct
         ->and($this->user->notifications()->first()->data['title'])->toContain('mark you arrived')
         ->and($this->desk->notifications()->count())->toBe(1);
 });
+
+test('a tiered event is never checked in at sign-in: the desk asks which price', function () {
+    staffLoginSubscribe($this->member, $this->entry);
+    $this->event->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+
+    Auth::login($this->user);
+
+    expect(staffLoginVisit($this->member))->toBeNull();
+});

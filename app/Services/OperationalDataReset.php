@@ -61,6 +61,7 @@ class OperationalDataReset
         'shift_week_notes',
         'shift_slots',
         'event_timeline_items',
+        'event_price_bands',
         'events',
         'members',
         'occupancy_adjustments',

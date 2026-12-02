@@ -81,6 +81,12 @@ class KioskCheckInService
             return $this->seeStaff($name);
         }
 
+        // A tiered event's price depends on the tier the patron picks, which
+        // only the desk can ask (PricingService::entryFeeCentsFor()).
+        if ($event->hasPriceBands()) {
+            return $this->seeStaff($name, __('Tonight has more than one price. Please see the front desk.'));
+        }
+
         // Both, not just the price, while kiosk_subscribers_only is on: a
         // comped category or a host also prices at nothing, and by default
         // the kiosk only stands in for the desk for subscribers. Off, anyone

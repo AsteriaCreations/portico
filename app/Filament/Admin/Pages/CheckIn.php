@@ -21,6 +21,7 @@ use App\Models\Attendance;
 use App\Models\CompReason;
 use App\Models\DoorDiscount;
 use App\Models\Event;
+use App\Models\EventPriceBand;
 use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\PaymentMethod;
@@ -263,8 +264,10 @@ class CheckIn extends Page implements HasTable
                     event: $this->getSelectedEvent(),
                     pricingData: $this->pricingData ?? [],
                     livePrice: $this->getLivePriceBreakdown(),
+                    priceBand: $this->getSelectedPriceBand(),
                     desk: [
                         'training_mode' => $this->trainingMode,
+                        'price_band' => $this->getSelectedPriceBand()?->name,
                         'register' => $this->getCurrentRegister()?->name,
                         'register_shift_open' => $this->getOpenShift() !== null,
                         'is_check_in_closed' => $this->isCheckInClosed(),
@@ -326,6 +329,8 @@ class CheckIn extends Page implements HasTable
     public function updatedDataMemberId(): void
     {
         $this->pricingData = self::EMPTY_PRICING_DATA;
+        // Each patron says which price they're paying; never carried over.
+        $this->data['price_band_id'] = null;
 
         $memberId = $this->data['member_id'] ?? null;
 
@@ -337,6 +342,7 @@ class CheckIn extends Page implements HasTable
     public function updatedDataEventId(): void
     {
         $this->pricingData = self::EMPTY_PRICING_DATA;
+        $this->data['price_band_id'] = null;
     }
 
     public function form(Schema $schema): Schema
@@ -376,7 +382,40 @@ class CheckIn extends Page implements HasTable
                         ->all())
                     ->getOptionLabelUsing(fn ($value) => ($event = Event::find($value)) ? static::eventLabel($event) : null)
                     ->required(),
+                // Only on an event with price tiers, and starts empty: the
+                // desk must ask which price the patron is paying. Nothing is
+                // priced (no Due, no Check in) until one is picked, and
+                // CheckInService refuses a check-in without one.
+                Select::make('price_band_id')
+                    ->label(__('Price tier'))
+                    ->live()
+                    ->placeholder(__('Ask which price they\'re paying'))
+                    ->options(fn (): array => $this->getSelectedEvent()?->priceBands
+                        ->mapWithKeys(fn (EventPriceBand $band): array => [$band->id => $band->label()])
+                        ->all() ?? [])
+                    ->required(fn (): bool => $this->getSelectedEvent()?->hasPriceBands() ?? false)
+                    ->visible(fn (): bool => $this->getSelectedEvent()?->hasPriceBands() ?? false),
             ]);
+    }
+
+    /**
+     * The price tier picked for the selected event; null when the event has
+     * none, nothing is picked yet, or the pick belongs to another event.
+     */
+    public function getSelectedPriceBand(): ?EventPriceBand
+    {
+        $id = $this->data['price_band_id'] ?? null;
+
+        return filled($id) ? $this->getSelectedEvent()?->priceBands->firstWhere('id', (int) $id) : null;
+    }
+
+    /**
+     * True while the selected event has price tiers and none is picked:
+     * nothing can be priced or checked in yet.
+     */
+    public function needsPriceBand(): bool
+    {
+        return ($this->getSelectedEvent()?->hasPriceBands() ?? false) && $this->getSelectedPriceBand() === null;
     }
 
     /**
@@ -487,11 +526,11 @@ class CheckIn extends Page implements HasTable
         $member = $this->getSelectedMember();
         $event = $this->getSelectedEvent();
 
-        if (! $member || ! $event) {
+        if (! $member || ! $event || $this->needsPriceBand()) {
             return null;
         }
 
-        return app(PricingService::class)->price($member, $event);
+        return app(PricingService::class)->price($member, $event, $this->getSelectedPriceBand());
     }
 
     // Live running total, reflecting whatever's currently selected in
@@ -509,7 +548,7 @@ class CheckIn extends Page implements HasTable
     // reflected. PriceBreakdown is readonly, so sharing it is safe.
     protected function getLivePriceBreakdownBeforeVoucher(): ?PriceBreakdown
     {
-        $key = json_encode([$this->data['member_id'] ?? null, $this->data['event_id'] ?? null, $this->pricingData]);
+        $key = json_encode([$this->data['member_id'] ?? null, $this->data['event_id'] ?? null, $this->data['price_band_id'] ?? null, $this->pricingData]);
 
         if ($this->livePriceBeforeVoucherCache === null || $this->livePriceBeforeVoucherCache[0] !== $key) {
             $this->livePriceBeforeVoucherCache = [$key, $this->computeLivePriceBreakdownBeforeVoucher()];
@@ -528,7 +567,7 @@ class CheckIn extends Page implements HasTable
         $member = $this->getSelectedMember();
         $event = $this->getSelectedEvent();
 
-        if (! $member || ! $event) {
+        if (! $member || ! $event || $this->needsPriceBand()) {
             return null;
         }
 
@@ -547,6 +586,7 @@ class CheckIn extends Page implements HasTable
             $event,
             regularSelected: $eligible && ($this->pricingData['subscription_regular_duration'] ?? 'none') !== 'none',
             addOnSubscriptionIdsSelected: $addOnSubscriptionIdsSelected,
+            band: $this->getSelectedPriceBand(),
         );
 
         if (($this->pricingData['comp_entry'] ?? false) && Gate::allows('grant-event-comp', [$this->getSelectedCompReason()])) {
@@ -1251,6 +1291,7 @@ class CheckIn extends Page implements HasTable
                     ->maxLength(255),
             ])
             ->visible(fn (): bool => ! $this->getExistingAttendance()
+                && ! $this->needsPriceBand()
                 && ! ($this->getDecision()?->blocksCheckIn() ?? true)
                 && $this->getDecision()?->outcome !== AdmissionOutcome::Capture
                 && ! $this->isCheckInClosed()
@@ -1367,6 +1408,7 @@ class CheckIn extends Page implements HasTable
                 // one after registerGuestAction re-selects a new guest) never
                 // inherits this one's comp/voucher/subscription choices.
                 $this->pricingData = self::EMPTY_PRICING_DATA;
+                $this->data['price_band_id'] = null;
 
                 $title = __('Checked in to :event — :amount due', ['event' => $event->name, 'amount' => $this->formatCurrency(Cents::toFloat($result->breakdown->amountPaidCents + $result->addOnTotalCents))]);
                 if ($result->subscriptionTotalCents > 0) {
@@ -1461,6 +1503,7 @@ class CheckIn extends Page implements HasTable
             voucherReason: (string) ($pricingData['voucher_reason'] ?? ''),
             ownVoucherAmountCents: Cents::of($pricingData['own_voucher_amount'] ?? 0),
             doorDiscountId: $pricingData['door_discount_id'] ?? null,
+            priceBandId: $this->data['price_band_id'] ?? null,
         );
     }
 
