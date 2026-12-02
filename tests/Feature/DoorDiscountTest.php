@@ -187,3 +187,47 @@ test('a discounted entry cannot be converted to a subscription', function () {
     expect(app(EntryCorrectionService::class)->refusalReason(Attendance::where('member_id', $member->id)->sole()))
         ->toBe('Only a plain paid entry can be converted.');
 });
+
+test('the desk says why the Discount picker is missing: a $0 event, a tier not picked, none switched on', function () {
+    $member = discountMember($this->irregular);
+
+    Livewire::test(CheckIn::class)
+        ->set('data.member_id', $member->id)
+        ->set('data.event_id', discountEvent(0)->id)
+        ->assertSee('No entry fee for this event, so there is nothing to discount.');
+
+    $tiered = discountEvent(20);
+    $band = $tiered->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+    Livewire::test(CheckIn::class)
+        ->set('data.member_id', $member->id)
+        ->set('data.event_id', $tiered->id)
+        ->assertSee('Pick a price tier to see discounts.')
+        ->set('data.price_band_id', $band->id)
+        ->assertDontSee('Pick a price tier to see discounts.')
+        ->assertSee('Food donation');
+
+    $this->food->update(['active' => false]);
+    Livewire::test(CheckIn::class)
+        ->set('data.member_id', $member->id)
+        ->set('data.event_id', discountEvent(20)->id)
+        ->assertSee('No door discounts are switched on right now.');
+});
+
+test('a club that has never set up a door discount sees no discount line at all', function () {
+    $this->food->delete();
+    $member = discountMember($this->irregular);
+
+    Livewire::test(CheckIn::class)
+        ->set('data.member_id', $member->id)
+        ->set('data.event_id', discountEvent(20)->id)
+        ->assertSee('Payment options')
+        ->assertDontSee('No door discounts are switched on right now.')
+        ->assertDontSee('Food donation');
+});
+
+test('the Payment options fold says it holds the discount, since it opens closed', function () {
+    Livewire::test(CheckIn::class)
+        ->set('data.member_id', discountMember($this->irregular)->id)
+        ->set('data.event_id', discountEvent(20)->id)
+        ->assertSee('Cover tonight — subscription, add-ons, discount, voucher, comp');
+});

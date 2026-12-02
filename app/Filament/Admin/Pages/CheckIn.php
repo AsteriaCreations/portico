@@ -47,6 +47,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -755,6 +756,30 @@ class CheckIn extends Page implements HasTable
         return is_array($ids) ? $ids : [];
     }
 
+    /**
+     * Why the desk's Discount picker is hidden for the member and event
+     * picked, or null when it shows (or there's no reason worth saying: no
+     * one picked yet, a blocked member, a club that has never set up a
+     * discount, or a role that can't apply one). A member still needing
+     * sign-up never sees the payment section at all, so isn't covered.
+     */
+    private function doorDiscountUnavailableReason(bool $anyActiveDiscount): ?string
+    {
+        $member = $this->getSelectedMember();
+        $decision = $this->getDecision();
+
+        if (! $member || ! $decision || $decision->blocksCheckIn() || ! Gate::allows('apply-door-discount')) {
+            return null;
+        }
+
+        return match (true) {
+            ! $anyActiveDiscount => DoorDiscount::query()->exists() ? __('No door discounts are switched on right now.') : null,
+            $this->needsPriceBand() => __('Pick a price tier to see discounts.'),
+            ($this->getPriceBreakdown()?->entryFeeCents ?? 0) === 0 => __('No entry fee for this event, so there is nothing to discount.'),
+            default => null,
+        };
+    }
+
     // Subscription/comp/voucher choices, split out of checkInAction()'s own schema so
     // they're live on the page — see the pricingData property comment above.
     public function pricingForm(Schema $schema): Schema
@@ -888,6 +913,14 @@ class CheckIn extends Page implements HasTable
                         : null)
                     ->live()
                     ->visible($canPreviewPricing && $entryFee > 0 && $doorDiscountOptions !== [] && Gate::allows('apply-door-discount')),
+                // Where the Discount picker would be, why it isn't: a missing
+                // picker otherwise looks like a fault at the desk.
+                Placeholder::make('door_discount_unavailable')
+                    ->label(__('Discount'))
+                    // Closures: read at render, after an action in this
+                    // request (Save & promote, a tier pick) has applied.
+                    ->content(fn (): ?string => $this->doorDiscountUnavailableReason($doorDiscountOptions !== []))
+                    ->visible(fn (): bool => $this->doorDiscountUnavailableReason($doorDiscountOptions !== []) !== null),
                 Checkbox::make('apply_voucher')
                     ->label($voucherLabel)
                     ->live()

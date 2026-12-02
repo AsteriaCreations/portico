@@ -460,7 +460,7 @@
                 {{-- Folded: adjustments to what's owed. Closed by default so a
                 normal walk-in is just Due + Check in. The Due line below stays
                 outside the fold and reacts live to anything changed in here. --}}
-                <x-desk-fold :title="__('Payment options')" :summary="__('Cover tonight — subscription, add-ons, voucher, comp')">
+                <x-desk-fold :title="__('Payment options')" :summary="__('Cover tonight — subscription, add-ons, discount, voucher, comp')">
                     {{ $this->pricingForm }}
                 </x-desk-fold>
 
