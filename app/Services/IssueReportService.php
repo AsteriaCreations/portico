@@ -253,6 +253,7 @@ class IssueReportService
             'checkin_closes_at' => $event->checkin_closes_at?->toIso8601String(),
             'entry_fee' => $event->entry_fee,
             'comped_entry_fee' => $event->comped_entry_fee,
+            'subscriptions_apply' => $event->subscriptions_apply,
             'pool_fee' => $event->pool_fee,
             'door_prepay_enabled' => (bool) $event->door_prepay_enabled,
             'has_showrunner' => $event->showrunner_id !== null,

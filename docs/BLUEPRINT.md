@@ -206,6 +206,7 @@ CREATE TABLE events (
   workday_voucher_amount DECIMAL(8,2),               -- workday: voucher granted after the event to each attendee who stayed workday_min_hours; NULL => ordinary event
   workday_min_hours DECIMAL(4,2),                    -- workday: hours from checked_in_at to departed_at that earn the voucher; set together with workday_voucher_amount
   door_prepay_enabled BOOLEAN NOT NULL DEFAULT FALSE, -- lets this event surface at the check-in desk ahead of its own date
+  subscriptions_apply BOOLEAN NOT NULL DEFAULT TRUE,  -- FALSE => no subscription (Regular or add-on) covers this event; subscribers pay full price
   showrunner_id INT,                                  -- FK -> members; the member running this event (Showrunner role's comp-list nominations, Admin-approved)
   host_id       INT,                                  -- FK -> members; automatically free entry at THIS event when they check in (see "Host")
   notes         VARCHAR(255),
@@ -444,6 +445,12 @@ price(member, event, band = None):
                add_on_lines=lines, due=due
 
     month = first_of_month(event.event_date)
+
+    # An event subscriptions don't cover prices every subscriber as if they
+    # had none: no Regular credit, no add-on subscription. Comp categories
+    # (above), the host, a private rental's spots and day passes still apply.
+    if not event.subscriptions_apply:
+        active_sub = lambda *_: False
 
     # ENTRY — the event's host is automatically free, ahead of any subscription
     if entry > 0 and event.host_id == member.id:

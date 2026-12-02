@@ -477,6 +477,10 @@
                     @endif
                 </p>
 
+                @unless ($event->subscriptions_apply)
+                    <p class="mt-1">{{ __('Subscriptions don\'t cover this event: subscribers pay full price.') }}</p>
+                @endunless
+
                 @if ($rentalSpotsLine = $this->selectedEventRentalSpotsLine())
                     <p role="status" class="mt-1">{{ $rentalSpotsLine }}</p>
                 @endif

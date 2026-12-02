@@ -215,7 +215,7 @@ class EventsTable
                 ...$record->only([
                     'name', 'event_type_id', 'entry_fee', 'comped_entry_fee',
                     'workday_voucher_amount', 'workday_min_hours',
-                    'door_prepay_enabled', 'showrunner_id', 'host_id', 'notes',
+                    'door_prepay_enabled', 'subscriptions_apply', 'showrunner_id', 'host_id', 'notes',
                 ]),
                 'starts_at' => $record->starts_at?->toDateTimeString(),
                 'ends_at' => $record->ends_at?->toDateTimeString(),

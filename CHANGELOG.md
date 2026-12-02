@@ -23,6 +23,11 @@ releases below could carry small breaking changes in a minor release.
   desk. Each visit keeps its tier (`attendance.price_band_id` and `price_band_name`, also in
   `analyst_attendance`), and Duplicate copies an event's tiers. Needs a migration; the limited
   analyst account needs the new `event_price_bands` grant (DEPLOYMENT.md §4a).
+- An event can be set so subscriptions don't cover it ("Subscriptions cover this event", on the
+  event form, on by default): subscribers pay the full entry and add-on prices, priced as if they
+  had no subscription. Comped categories, the host, private-rental spots and day passes still
+  apply. The Check-In Desk says so under the Due total, and the kiosk turns these subscribers away
+  to the desk since they owe money. Needs a migration.
 - A Desk Undo screen (and an "Undo…" button on the Check-In Desk) takes back a desk mistake on
   the last member you served: a refund given by mistake checks them back in, paid (a reversing
   payment correction, with the refund's behavior note retracted), and a departure recorded by

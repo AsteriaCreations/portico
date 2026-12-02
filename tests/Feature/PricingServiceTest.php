@@ -446,3 +446,45 @@ test('credit and a voucher that cover a cents remainder leave exactly nothing du
             'amount_paid' => '0.00',
         ]);
 });
+
+test('a Regular subscriber pays full entry at an event subscriptions do not cover', function () {
+    $member = Member::factory()->create(['category_id' => Category::factory()->create(['is_comped' => false])->id]);
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 20, 'pool_fee' => 0, 'subscriptions_apply' => false]);
+    subscribe($member, $this->entry, '2026-07-19');
+
+    $breakdown = $this->pricing->price($member, $event);
+
+    expect($breakdown->amountPaidCents)->toBe(2000)
+        ->and($breakdown->entryCoverageCents)->toBe(0)
+        ->and($breakdown->entryCoveredBy)->toBe(EntryCoverageSource::None);
+});
+
+test('an add-on subscription does not cover its line at an event subscriptions do not cover', function () {
+    $member = Member::factory()->create(['category_id' => Category::factory()->create(['is_comped' => false])->id]);
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 0, 'pool_fee' => 5, 'subscriptions_apply' => false]);
+    subscribe($member, $this->pool, '2026-07-19');
+
+    $breakdown = $this->pricing->price($member, $event);
+
+    expect($breakdown->amountPaidCents)->toBe(500)
+        ->and(poolLine($breakdown)->coveredBy)->toBe(AddOnCoverageSource::None);
+});
+
+test('a subscription selected at the desk does not cover an event subscriptions do not cover', function () {
+    $member = Member::factory()->create(['category_id' => Category::factory()->create(['is_comped' => false])->id]);
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 20, 'pool_fee' => 5, 'subscriptions_apply' => false]);
+
+    $breakdown = $this->pricing->previewWithSelections($member, $event, regularSelected: true, addOnSubscriptionIdsSelected: [$this->pool->id]);
+
+    expect($breakdown->amountPaidCents)->toBe(2500);
+});
+
+test('comped categories and the host keep their coverage at an event subscriptions do not cover', function () {
+    $comped = Member::factory()->create(['category_id' => Category::factory()->create(['is_comped' => true])->id]);
+    $host = Member::factory()->create(['category_id' => Category::factory()->create(['is_comped' => false])->id]);
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 20, 'pool_fee' => 0, 'subscriptions_apply' => false, 'host_id' => $host->id]);
+
+    expect($this->pricing->price($comped, $event)->amountPaidCents)->toBe(0)
+        ->and($this->pricing->price($host, $event)->entryCoveredBy)->toBe(EntryCoverageSource::Host)
+        ->and($this->pricing->price($host, $event)->amountPaidCents)->toBe(0);
+});
