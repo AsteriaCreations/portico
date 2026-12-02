@@ -543,6 +543,10 @@ untouched. With tiers:
 - **Coverage:** everything in the fee pipeline applies to the tier's price: a Regular
   subscription's credit comes off whichever tier is picked, a comped category's
   `comped_entry_fee` is capped at it, the host and a rental spot cover it in full.
+- **Showrunner commission:** there's no one entry fee, so attendees are numbered in arrival order
+  (`checked_in_at`) and each percentage band's rate applies to the sum of the tier prices
+  (`attendance.entry_fee`) its own attendees paid. A subscription-covered attendee counts when
+  their own tier's price exceeds the credit. An event without tiers keeps the listed-fee rule.
 - **History:** each visit keeps the tier (`attendance.price_band_id`, and `price_band_name` in case
   it's renamed or deleted); `entry_fee` keeps its price. Editing or deleting a tier changes nothing
   already recorded. Duplicate copies the source event's tiers (`EventDuplicator`), since the form's

@@ -138,3 +138,25 @@ test('the CSV export follows the Payout filter', function () {
     expect($content)->toContain('Commission Night')
         ->not->toContain('Voucher Night');
 });
+
+test('a tiered event shows "By price tier" and adds up its attendees\' tier prices', function () {
+    $showrunner = Member::factory()->create(['category_id' => $this->category->id]);
+    $event = Event::factory()->create(['event_date' => '2026-09-05', 'entry_fee' => 99, 'showrunner_id' => $showrunner->id]);
+    $sliding = $event->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+    $supporter = $event->priceBands()->create(['name' => 'Supporter', 'price' => 60]);
+
+    foreach ([[$sliding, 35, '20:00'], [$supporter, 4, '22:00']] as [$band, $count, $time]) {
+        Attendance::factory()->for($event)->recycle($this->category)->count($count)->create([
+            'checked_in_at' => now()->setDateTimeFrom("2026-09-05 {$time}"),
+            'entry_covered_by' => EntryCoverageSource::None,
+            'entry_fee' => $band->price,
+            'entry_coverage' => 0,
+            'price_band_id' => $band->id,
+        ]);
+    }
+
+    Livewire::test(ShowrunnerPayouts::class)
+        ->assertSee('By price tier')
+        ->assertSee('4 paying $240.00 in tier prices × 10%')
+        ->assertSee('Total for these events: $24.00');
+});

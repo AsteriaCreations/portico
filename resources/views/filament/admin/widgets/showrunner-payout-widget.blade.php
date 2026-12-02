@@ -11,7 +11,9 @@
                 <dd>
                     {{ $result->shCount }}
                     &mdash;
-                    @if ($result->includeSh)
+                    @if ($result->byPriceTier)
+                        {{ __(':counted counted (their price tier is above the subscription credit)', ['counted' => $result->shCounted]) }}
+                    @elseif ($result->includeSh)
                         {{ __('counted') }}
                     @else
                         {{ __("not counted (event entry fee doesn't exceed the subscription credit)") }}
@@ -22,7 +24,13 @@
                 <dd>{{ $result->headcount }} {{ __('(staff and other comped entries never count)') }}</dd>
 
                 <dt class="text-gray-500">{{ __('Entry fee') }}</dt>
-                <dd>{{ \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($result->entryFeeCents)) }}</dd>
+                <dd>
+                    @if ($result->byPriceTier)
+                        {{ __('By price tier: each attendee counts at the tier they paid, in order of arrival') }}
+                    @else
+                        {{ \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($result->entryFeeCents)) }}
+                    @endif
+                </dd>
 
                 @if ($result->voucherTier)
                     <dt class="text-gray-500">{{ __('Small event') }}</dt>
@@ -37,12 +45,21 @@
                         ]) }}
                     </dt>
                     <dd>
+                        @if ($result->byPriceTier)
+                            {{ __(':count paying :fees in tier prices × :percent% = :amount', [
+                                'count' => $band->attendees,
+                                'fees' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($band->feeTotalCents)),
+                                'percent' => rtrim(rtrim(number_format($band->tier->payout_value, 2), '0'), '.'),
+                                'amount' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($band->amountCents)),
+                            ]) }}
+                        @else
                         {{ __(':count × :fee × :percent% = :amount', [
                             'count' => $band->attendees,
                             'fee' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($result->entryFeeCents)),
                             'percent' => rtrim(rtrim(number_format($band->tier->payout_value, 2), '0'), '.'),
                             'amount' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($band->amountCents)),
                         ]) }}
+                        @endif
                     </dd>
                 @endforeach
 

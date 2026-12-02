@@ -32,6 +32,12 @@ use Illuminate\Support\Collection;
  * is flat: it applies only when the whole headcount falls inside it. Amounts
  * are integer cents (see App\Support\Cents); each tier's share is rounded
  * once, to the cent, half-up.
+ *
+ * An event with price tiers has no one entry fee: attendees are numbered in
+ * arrival order, and each band's rate applies to the tier prices its own
+ * attendees paid (attendance.entry_fee). A subscription-covered attendee
+ * counts when their own tier's price exceeds the credit -- the same rule,
+ * visit by visit.
  */
 class ShowrunnerPayoutService
 {
@@ -44,13 +50,36 @@ class ShowrunnerPayoutService
 
     public function calculate(Event $event): ShowrunnerPayoutResult
     {
+        $creditCents = Cents::of(Plan::currentFor(AddOn::entry(), $event->event_date)?->credit);
+
         return $this->fromCounts(
             $event,
             cashCount: $this->arrivedQuery($event)->where('entry_covered_by', EntryCoverageSource::None)->count(),
             shCount: $this->arrivedQuery($event)->whereIn('entry_covered_by', self::SUBSCRIPTION_SOURCES)->count(),
-            creditCents: Cents::of(Plan::currentFor(AddOn::entry(), $event->event_date)?->credit),
+            creditCents: $creditCents,
             tiers: ShowrunnerPayoutTier::orderBy('min_headcount')->get(),
+            attendeeFeeCents: $event->hasPriceBands() ? $this->tieredAttendeeFeeCents($event, $creditCents) : null,
         );
+    }
+
+    /**
+     * On an event with price tiers: the entry fee each counted attendee
+     * paid, in arrival order -- everyone who paid at the door, plus each
+     * subscription-covered attendee whose tier's price exceeds the credit.
+     *
+     * @return list<int> cents
+     */
+    public function tieredAttendeeFeeCents(Event $event, int $creditCents): array
+    {
+        return $this->arrivedQuery($event)
+            ->whereIn('entry_covered_by', [EntryCoverageSource::None, ...self::SUBSCRIPTION_SOURCES])
+            ->orderBy('checked_in_at')
+            ->orderBy('id')
+            ->get(['entry_fee', 'entry_covered_by'])
+            ->filter(fn (Attendance $visit): bool => $visit->entry_covered_by === EntryCoverageSource::None || Cents::of($visit->entry_fee) > $creditCents)
+            ->map(fn (Attendance $visit): int => Cents::of($visit->entry_fee))
+            ->values()
+            ->all();
     }
 
     /**
@@ -59,12 +88,22 @@ class ShowrunnerPayoutService
      * than querying per event.
      *
      * @param  Collection<int, ShowrunnerPayoutTier>  $tiers  ordered by min_headcount
+     * @param  list<int>|null  $attendeeFeeCents  tieredAttendeeFeeCents() on an event with price tiers; null otherwise
      */
-    public function fromCounts(Event $event, int $cashCount, int $shCount, int $creditCents, Collection $tiers): ShowrunnerPayoutResult
+    public function fromCounts(Event $event, int $cashCount, int $shCount, int $creditCents, Collection $tiers, ?array $attendeeFeeCents = null): ShowrunnerPayoutResult
     {
         $entryFeeCents = Cents::of($event->entry_fee);
-        $includeSh = $entryFeeCents > $creditCents;
-        $headcount = $cashCount + ($includeSh ? $shCount : 0);
+        $byPriceTier = $attendeeFeeCents !== null;
+
+        if ($byPriceTier) {
+            $headcount = count($attendeeFeeCents);
+            $shCounted = $headcount - $cashCount;
+            $includeSh = $shCounted > 0;
+        } else {
+            $includeSh = $entryFeeCents > $creditCents;
+            $shCounted = $includeSh ? $shCount : 0;
+            $headcount = $cashCount + $shCounted;
+        }
 
         $bands = [];
         $voucherTier = null;
@@ -81,10 +120,17 @@ class ShowrunnerPayoutService
             $attendees = $this->attendeesInBand($tier, $headcount);
 
             if ($attendees > 0) {
+                // Attendees are numbered from 1; this tier's are those from
+                // its min (at least 1) onward.
+                $feeTotalCents = $byPriceTier
+                    ? array_sum(array_slice($attendeeFeeCents, max(1, $tier->min_headcount) - 1, $attendees))
+                    : $attendees * $entryFeeCents;
+
                 $bands[] = new ShowrunnerPayoutBand(
                     tier: $tier,
                     attendees: $attendees,
-                    amountCents: Cents::percentOf($attendees * $entryFeeCents, $tier->payout_value),
+                    amountCents: Cents::percentOf($feeTotalCents, $tier->payout_value),
+                    feeTotalCents: $feeTotalCents,
                 );
             }
         }
@@ -107,6 +153,8 @@ class ShowrunnerPayoutService
             bands: $bands,
             voucherTier: $voucherTier,
             payoutAmountCents: $payoutAmountCents,
+            byPriceTier: $byPriceTier,
+            shCounted: $shCounted,
         );
     }
 

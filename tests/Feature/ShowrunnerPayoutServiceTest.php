@@ -8,11 +8,13 @@ use App\Models\Attendance;
 use App\Models\AttendanceAddOn;
 use App\Models\Category;
 use App\Models\Event;
+use App\Models\EventPriceBand;
 use App\Models\Plan;
 use App\Models\ShowrunnerPayoutTier;
 use App\Services\ShowrunnerPayoutBand;
 use App\Services\ShowrunnerPayoutService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 
 uses(RefreshDatabase::class);
 
@@ -256,4 +258,71 @@ test('legacy 0.01 comps (imported as comped entries) never count', function () {
     ]);
 
     expect($this->service->calculate($event)->headcount)->toBe(36);
+});
+
+/**
+ * $count arrived visits at one of $event's price tiers, checked in from $from
+ * a minute apart, so arrival order is fixed.
+ */
+function tierAttendance(Event $event, EventPriceBand $band, int $count, Carbon $from, EntryCoverageSource $coveredBy = EntryCoverageSource::None): void
+{
+    for ($i = 0; $i < $count; $i++) {
+        Attendance::factory()->for($event)->recycle(test()->category)->create([
+            'checked_in_at' => $from->copy()->addMinutes($i),
+            'entry_covered_by' => $coveredBy,
+            'entry_fee' => $band->price,
+            'entry_coverage' => $coveredBy === EntryCoverageSource::None ? 0 : min((float) $band->price, 25),
+            'price_band_id' => $band->id,
+            'price_band_name' => $band->name,
+        ]);
+    }
+}
+
+test('on a tiered event each band earns its rate on the tier prices of the attendees numbered in it, by arrival', function () {
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 99]);
+    $sliding = $event->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+    $supporter = $event->priceBands()->create(['name' => 'Supporter', 'price' => 60]);
+
+    // The first 35 arrivals pay $10, the next 5 (attendees 36-40) pay $60.
+    tierAttendance($event, $sliding, 35, Carbon::parse('2026-07-19 20:00'));
+    tierAttendance($event, $supporter, 5, Carbon::parse('2026-07-19 22:00'));
+
+    $result = $this->service->calculate($event);
+
+    expect($result->byPriceTier)->toBeTrue()
+        ->and($result->headcount)->toBe(40)
+        ->and(bandSummary($result->bands))->toBe([[5, 3000]])
+        ->and($result->bands[0]->feeTotalCents)->toBe(30000)
+        ->and($result->payoutAmountCents)->toBe(3000);
+});
+
+test('on a tiered event the same attendees in another arrival order pay a different commission', function () {
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 99]);
+    $sliding = $event->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+    $supporter = $event->priceBands()->create(['name' => 'Supporter', 'price' => 60]);
+
+    tierAttendance($event, $supporter, 5, Carbon::parse('2026-07-19 20:00'));
+    tierAttendance($event, $sliding, 35, Carbon::parse('2026-07-19 21:00'));
+
+    // Attendees 36-40 are the last five $10 arrivals.
+    expect($this->service->calculate($event)->payoutAmountCents)->toBe(500);
+});
+
+test('on a tiered event a subscriber counts only when their own tier is above the subscription credit', function () {
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 99]);
+    $sliding = $event->priceBands()->create(['name' => 'Sliding', 'price' => 20]);
+    $supporter = $event->priceBands()->create(['name' => 'Supporter', 'price' => 60]);
+
+    tierAttendance($event, $sliding, 30, Carbon::parse('2026-07-19 20:00'));
+    tierAttendance($event, $sliding, 4, Carbon::parse('2026-07-19 21:00'), EntryCoverageSource::RegularSubscription);
+    tierAttendance($event, $supporter, 6, Carbon::parse('2026-07-19 22:00'), EntryCoverageSource::RegularSubscription);
+
+    $result = $this->service->calculate($event);
+
+    // 30 paid + the 6 Supporter subscribers ($60 > $25 credit); the 4 on
+    // Sliding ($20) don't count. Attendee 36 is the last Supporter: 10% of $60.
+    expect($result->shCount)->toBe(10)
+        ->and($result->shCounted)->toBe(6)
+        ->and($result->headcount)->toBe(36)
+        ->and($result->payoutAmountCents)->toBe(600);
 });
