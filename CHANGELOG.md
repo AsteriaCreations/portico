@@ -12,6 +12,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- Check-In Desk: where the Discount picker would be, a line says why it isn't there: no entry
+  fee for this event, pick a price tier first, or no door discounts switched on. A club that has
+  never set up a discount sees nothing. The closed "Payment options" fold's summary now names the
+  discount too ("subscription, add-ons, discount, voucher, comp"), since it was easy to miss there.
+  No migration.
 - Showrunner commission on a tiered event: attendees are numbered in arrival order, and each
   payout band's rate applies to the tier prices its own attendees paid, rather than the event's
   entry fee (which a tiered event never charges). A subscription-covered attendee counts when their
