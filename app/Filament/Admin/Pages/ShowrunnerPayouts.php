@@ -115,7 +115,7 @@ class ShowrunnerPayouts extends Page implements HasTable
                             (int) $event->sh_count,
                             $result->includeSh ? 'Yes' : 'No',
                             $result->headcount,
-                            number_format(Cents::toFloat($result->entryFeeCents), 2, '.', ''),
+                            $result->byPriceTier ? 'By price tier' : number_format(Cents::toFloat($result->entryFeeCents), 2, '.', ''),
                             $this->breakdownFor($event),
                             match (true) {
                                 $result->payoutAmountCents === null => null,
@@ -160,16 +160,21 @@ class ShowrunnerPayouts extends Page implements HasTable
                     ->label('Subscribers')
                     ->numeric()
                     ->color(fn (Event $record): ?string => $this->resultFor($record)->includeSh ? null : 'gray')
-                    ->tooltip(fn (Event $record): string => $this->resultFor($record)->includeSh
-                        ? __('Counted: the entry fee is above the subscription credit.')
-                        : __("Not counted: the entry fee isn't above the subscription credit.")),
+                    ->tooltip(fn (Event $record): string => match (true) {
+                        $this->resultFor($record)->byPriceTier => __(':counted counted: those whose price tier is above the subscription credit.', ['counted' => $this->resultFor($record)->shCounted]),
+                        $this->resultFor($record)->includeSh => __('Counted: the entry fee is above the subscription credit.'),
+                        default => __("Not counted: the entry fee isn't above the subscription credit."),
+                    }),
                 TextColumn::make('headcount')
                     ->label('Headcount')
                     ->state(fn (Event $record): int => $this->resultFor($record)->headcount)
                     ->numeric(),
                 TextColumn::make('entry_fee')
                     ->label('Entry fee')
-                    ->money(),
+                    // A tiered event has no one fee: each attendee's tier price counts.
+                    ->formatStateUsing(fn (Event $record, $state): string => $this->resultFor($record)->byPriceTier
+                        ? __('By price tier')
+                        : MembershipSetting::formatMoney((float) $state)),
                 TextColumn::make('breakdown')
                     ->label('How it adds up')
                     ->state(fn (Event $record): string => $this->breakdownFor($record))
@@ -217,7 +222,7 @@ class ShowrunnerPayouts extends Page implements HasTable
     private function payoutsQuery(): Builder
     {
         return Event::query()
-            ->with(['showrunner', 'eventType'])
+            ->with(['showrunner', 'eventType', 'priceBands'])
             ->whereDate('event_date', '<=', today())
             ->withCount([
                 'attendance as cash_count' => fn (Builder $query) => $query
@@ -239,6 +244,10 @@ class ShowrunnerPayouts extends Page implements HasTable
             shCount: (int) $event->sh_count,
             creditCents: $this->creditCentsFor($event),
             tiers: $this->tiers ??= ShowrunnerPayoutTier::orderBy('min_headcount')->get(),
+            // Only tiered events need each attendee's own fee: one query each.
+            attendeeFeeCents: $event->hasPriceBands()
+                ? app(ShowrunnerPayoutService::class)->tieredAttendeeFeeCents($event, $this->creditCentsFor($event))
+                : null,
         );
     }
 
@@ -255,7 +264,11 @@ class ShowrunnerPayouts extends Page implements HasTable
         }
 
         return collect($result->bands)
-            ->map(fn (ShowrunnerPayoutBand $band): string => __(':count × :fee × :percent%', [
+            ->map(fn (ShowrunnerPayoutBand $band): string => $result->byPriceTier ? __(':count paying :fees in tier prices × :percent%', [
+                'count' => $band->attendees,
+                'fees' => MembershipSetting::formatMoney(Cents::toFloat($band->feeTotalCents)),
+                'percent' => rtrim(rtrim(number_format((float) $band->tier->payout_value, 2), '0'), '.'),
+            ]) : __(':count × :fee × :percent%', [
                 'count' => $band->attendees,
                 'fee' => MembershipSetting::formatMoney(Cents::toFloat($result->entryFeeCents)),
                 'percent' => rtrim(rtrim(number_format((float) $band->tier->payout_value, 2), '0'), '.'),

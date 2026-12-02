@@ -12,6 +12,12 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- Showrunner commission on a tiered event: attendees are numbered in arrival order, and each
+  payout band's rate applies to the tier prices its own attendees paid, rather than the event's
+  entry fee (which a tiered event never charges). A subscription-covered attendee counts when their
+  own tier's price exceeds the subscription credit. The Showrunner Payouts report and the event's
+  payout panel show "By price tier" and each band's total, e.g. "4 paying $240.00 in tier prices ×
+  10%". Events without tiers are unchanged. No migration.
 - Price tiers: an event can have several named entry prices (e.g. "Sliding scale" $20, "Supporter"
   $60), added on the event form. A tiered event is priced only from the tier the patron picks;
   its entry fee is never offered. At the Check-In Desk a "Price tier" picker appears under Event,

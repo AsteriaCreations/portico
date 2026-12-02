@@ -179,3 +179,25 @@ test('event comp cost widget is restricted to manager and up', function () {
     $this->actingAs($manager);
     expect(EventCompCostWidget::canView())->toBeTrue();
 });
+
+test('the showrunner payout widget explains a tiered event by its attendees\' tier prices', function () {
+    $showrunner = Member::factory()->create(['category_id' => $this->category->id]);
+    $event = Event::factory()->create(['event_date' => '2026-07-19', 'entry_fee' => 99, 'showrunner_id' => $showrunner->id]);
+    $sliding = $event->priceBands()->create(['name' => 'Sliding', 'price' => 10]);
+    $supporter = $event->priceBands()->create(['name' => 'Supporter', 'price' => 30]);
+
+    foreach ([$sliding, $supporter] as $band) {
+        Attendance::factory()->for($event)->recycle($this->category)->create([
+            'checked_in_at' => now(),
+            'entry_covered_by' => EntryCoverageSource::None,
+            'entry_fee' => $band->price,
+            'entry_coverage' => 0,
+            'price_band_id' => $band->id,
+        ]);
+    }
+
+    $this->get("/admin/events/{$event->id}/edit")
+        ->assertSuccessful()
+        ->assertSee('By price tier')
+        ->assertSee('2 paying $40.00 in tier prices × 10% = $4.00');
+});
