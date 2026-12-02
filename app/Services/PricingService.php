@@ -82,6 +82,14 @@ class PricingService
      */
     private function build(Member $member, Event $event, bool $regularActive, Collection $subscribableAddOns, array $activeAddOnSubscriptionIds, array $addOnDayPassIds): PriceBreakdown
     {
+        // An event subscriptions don't cover (events.subscriptions_apply off)
+        // prices a subscriber as if they had none: Regular and every
+        // add-on's. A day pass is bought for the night, so it still counts.
+        if (! $event->subscriptions_apply) {
+            $regularActive = false;
+            $activeAddOnSubscriptionIds = [];
+        }
+
         $entryFee = Cents::of($event->entry_fee);
 
         if ($member->category->is_comped) {
