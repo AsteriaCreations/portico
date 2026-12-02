@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Members\RelationManagers;
 
 use App\Enums\EntryCoverageSource;
+use App\Filament\Concerns\PicksPriceBand;
 use App\Filament\Concerns\RemovesVisits;
 use App\Filament\Concerns\TranslatesRelationManagerTitle;
 use App\Models\Attendance;
@@ -18,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -26,6 +28,7 @@ use Illuminate\Validation\Rules\Unique;
 
 class AttendanceRelationManager extends RelationManager
 {
+    use PicksPriceBand;
     use RemovesVisits;
     use TranslatesRelationManagerTitle;
 
@@ -108,12 +111,14 @@ class AttendanceRelationManager extends RelationManager
                             ->getOptionLabelFromRecordUsing(fn (Event $record): string => $record->label())
                             ->searchable()
                             ->preload()
+                            ->live()
                             ->unique(
                                 table: 'attendance',
                                 column: 'event_id',
                                 modifyRuleUsing: fn (Unique $rule) => $rule->where('member_id', $this->getOwnerRecord()->id),
                             )
                             ->required(),
+                        static::priceBandField(fn (Get $get) => Event::find($get('event_id'))),
                         DateTimePicker::make('checked_in_at')
                             ->default(now())
                             ->required(),
@@ -127,7 +132,8 @@ class AttendanceRelationManager extends RelationManager
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $event = Event::findOrFail($data['event_id']);
-                        $breakdown = app(PricingService::class)->price($this->getOwnerRecord(), $event);
+                        $band = static::resolvePriceBand($event, $data['price_band_id'] ?? null);
+                        $breakdown = app(PricingService::class)->price($this->getOwnerRecord(), $event, $band);
 
                         return [
                             ...$data,
@@ -140,7 +146,7 @@ class AttendanceRelationManager extends RelationManager
                     // its own attendance_add_ons row, same as
                     // CheckIn::checkInAction()'s own transaction.
                     ->after(function (Attendance $record): void {
-                        $breakdown = app(PricingService::class)->price($this->getOwnerRecord(), $record->event);
+                        $breakdown = app(PricingService::class)->price($this->getOwnerRecord(), $record->event, $record->priceBand);
 
                         foreach ($breakdown->addOnAttendanceRows() as $row) {
                             AttendanceAddOn::create(['attendance_id' => $record->id, ...$row]);

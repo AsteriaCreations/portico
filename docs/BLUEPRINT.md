@@ -200,7 +200,7 @@ CREATE TABLE events (
   checkin_closes_at DATETIME,                       -- no new check-ins (desk or kiosk) once past; defaults from ends_at (see "Check-in close time")
   name          VARCHAR(80),                         -- 'Sunday Pool Social', etc.
   event_type_id INT,                                 -- FK -> event_types (label / analytics ONLY, not a fee input)
-  entry_fee     DECIMAL(8,2) NOT NULL DEFAULT 0,     -- regular admission; 0 => pool-only event
+  entry_fee     DECIMAL(8,2) NOT NULL DEFAULT 0,     -- regular admission; 0 => pool-only event; never charged once the event has price tiers
   comped_entry_fee DECIMAL(8,2),                     -- what comped categories pay for entry here; NULL => free (the usual comp), capped at entry_fee
   pool_fee      DECIMAL(8,2) NOT NULL DEFAULT 0,     -- Pool add-on's price for this event; 0 => pool closed / none (see add_ons below)
   workday_voucher_amount DECIMAL(8,2),               -- workday: voucher granted after the event to each attendee who stayed workday_min_hours; NULL => ordinary event
@@ -221,6 +221,18 @@ CREATE TABLE events (
   FOREIGN KEY (archived_by)   REFERENCES users(id)
 );
 -- has_entry = entry_fee > 0 · has_pool = pool_fee > 0 (both derived, not stored)
+
+-- Optional named entry prices for one event; see "Price tiers"
+CREATE TABLE event_price_bands (
+  id         INT AUTO_INCREMENT PRIMARY KEY,
+  event_id   INT NOT NULL,                           -- FK -> events, ON DELETE CASCADE
+  name       VARCHAR(60) NOT NULL,                   -- 'Sliding scale', 'Supporter', ...
+  price      DECIMAL(8,2) NOT NULL,
+  sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NULL, updated_at TIMESTAMP NULL,
+  UNIQUE KEY uq_event_band (event_id, name),
+  FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+);
 -- Event cost is fixed — creating, editing, archiving, or deleting an event is Admin+ only (EventPolicy).
 -- Archived events: out of the check-in desk, Active Patrons, the Showrunner screen and the
 -- default events list; read-only, with every attendance/payment/comp row kept. A past event
@@ -315,7 +327,9 @@ CREATE TABLE attendance (
   checked_in_at     TIMESTAMP NULL,
   departed_at       TIMESTAMP NULL,                  -- set from the Active Patrons page; excluded from CapacityService::occupancy()
   -- ENTRY component snapshot --
-  entry_fee         DECIMAL(8,2) NOT NULL DEFAULT 0, -- snapshot of event.entry_fee
+  entry_fee         DECIMAL(8,2) NOT NULL DEFAULT 0, -- snapshot of event.entry_fee, or of the price tier's price
+  price_band_id     INT,                             -- FK -> event_price_bands ON DELETE SET NULL; the tier sold, NULL on an untiered event
+  price_band_name   VARCHAR(60),                     -- the tier's name then, kept if the tier is renamed or deleted
   entry_coverage    DECIMAL(8,2) NOT NULL DEFAULT 0, -- comp, regular-subscription credit, or a manager's per-visit comp
   entry_covered_by  ENUM('none','comp','regular_subscription','legacy_import','event_comp') NOT NULL DEFAULT 'none',
   comp_reason_id    INT,                             -- set only when entry_covered_by = 'event_comp' (see Comp reasons)
@@ -411,8 +425,15 @@ charged in full, folded straight into `amount_paid`. `event_type` plays no
 part here.
 
 ```
-price(member, event):
-    entry = event.entry_fee        # 0 on a pool-only event
+price(member, event, band = None):
+    # A tiered event is priced only from the tier picked (see "Price tiers");
+    # without one, or with another event's, it's a programming error.
+    if band is not None:
+        assert band.event_id == event.id
+        entry = band.price
+    else:
+        assert not event.price_bands
+        entry = event.entry_fee    # 0 on a pool-only event
 
     # Comp categories are free on everything subscribable — except entry
     # at an event with a comped_entry_fee, where they pay that (capped at entry)
@@ -496,6 +517,36 @@ Each event can have one `host_id` (set on the event, Admin+ only — same edit b
 - **Host** — deterministic from the event record itself (`event.host_id == member.id`), exactly like `regular_subscription` coverage is deterministic from an active subscription. That's why it's baked directly into `price()` above rather than layered on as a separate `applyX()` step: it's a property of *this* member+event pair, not a per-visit staff decision.
 
 Entry only, same as per-event comp — pool is priced independently (the host still needs a Pool subscription, or pays the pool fee, if the event has one). Checked ahead of the Regular subscription in the pipeline, so a host's own subscription (if they have one) is never needed to zero out their own event. Also distinct from **Showrunner** (`showrunner_id`, a separate role that can nominate *other* members for an Admin-approved comp on the event they're running) — Host is about the host's own entry, not anyone else's, and needs no approval step.
+
+---
+
+## Price tiers
+
+An event can carry several named entry prices (`event_price_bands`, e.g. "Sliding scale" $20,
+"Supporter" $60), for a night where the patron picks what they pay. An event without tiers is
+untouched. With tiers:
+
+- **The tier is a required choice, never a default.** `events.entry_fee` is never offered or
+  charged. `PricingService::price()` throws `PriceBandRequired` for a tiered event priced without
+  one of its own tiers, so no path can quietly fall back to it.
+- **Check-In Desk:** a "Price tier" picker under Event, empty for each new member and cleared on
+  every member/event change and after check-in. Until one is picked there's no Due figure ("pick a
+  price tier first") and no Check in button. `CheckInService` re-checks it: a missing tier, or one
+  from another event, refuses the check-in (`CheckInRefused`), even from a forged payload.
+- **Prepay List / Attendance tabs** (event and member): the same required field, re-checked
+  server-side (`PicksPriceBand`). **Prepay bulk upload:** the tier's name in column C (any case);
+  a row with none, or an unknown name, is skipped and logged.
+- **Comp List, approved comp requests, Comp List upload:** the comp waives entry, so the cheapest
+  tier is recorded.
+- **Kiosk and sign-in check-in** can't ask, so a tiered event sends the patron to the desk, even
+  a subscriber who would owe nothing.
+- **Coverage:** everything in the fee pipeline applies to the tier's price: a Regular
+  subscription's credit comes off whichever tier is picked, a comped category's
+  `comped_entry_fee` is capped at it, the host and a rental spot cover it in full.
+- **History:** each visit keeps the tier (`attendance.price_band_id`, and `price_band_name` in case
+  it's renamed or deleted); `entry_fee` keeps its price. Editing or deleting a tier changes nothing
+  already recorded. Duplicate copies the source event's tiers (`EventDuplicator`), since the form's
+  Repeater, like the add-on picker, only saves through a page.
 
 ---
 

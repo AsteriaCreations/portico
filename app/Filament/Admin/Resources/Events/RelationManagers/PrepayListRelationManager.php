@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Events\RelationManagers;
 
+use App\Filament\Concerns\PicksPriceBand;
 use App\Filament\Concerns\ReadOnlyWhenEventArchived;
 use App\Filament\Concerns\RemovesVisits;
 use App\Filament\Concerns\TranslatesRelationManagerTitle;
@@ -43,6 +44,7 @@ use Illuminate\Support\Facades\Storage;
  */
 class PrepayListRelationManager extends RelationManager
 {
+    use PicksPriceBand;
     use PrunesUploadedFiles;
     use ReadOnlyWhenEventArchived;
     use RemovesVisits;
@@ -147,6 +149,7 @@ class PrepayListRelationManager extends RelationManager
                                 };
                             })
                             ->required(),
+                        static::priceBandField(fn () => $this->getOwnerRecord()),
                         TextInput::make('amount_override')
                             ->label('Amount actually paid (optional override)')
                             ->numeric()
@@ -163,7 +166,8 @@ class PrepayListRelationManager extends RelationManager
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $member = Member::findOrFail($data['member_id']);
-                        $breakdown = app(PricingService::class)->price($member, $this->getOwnerRecord());
+                        $band = static::resolvePriceBand($this->getOwnerRecord(), $data['price_band_id'] ?? null);
+                        $breakdown = app(PricingService::class)->price($member, $this->getOwnerRecord(), $band);
                         $attrs = $breakdown->toAttendanceAttributes();
 
                         if (filled($data['amount_override'] ?? null)) {
@@ -183,7 +187,7 @@ class PrepayListRelationManager extends RelationManager
                     // its own attendance_add_ons row, same as
                     // CheckIn::checkInAction()'s own transaction.
                     ->after(function (Attendance $record): void {
-                        $breakdown = app(PricingService::class)->price($record->member, $this->getOwnerRecord());
+                        $breakdown = app(PricingService::class)->price($record->member, $this->getOwnerRecord(), $record->priceBand);
 
                         foreach ($breakdown->addOnAttendanceRows() as $row) {
                             AttendanceAddOn::create(['attendance_id' => $record->id, ...$row]);

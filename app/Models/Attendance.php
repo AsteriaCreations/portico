@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'member_id', 'event_id', 'checked_in_by', 'checked_in_at', 'departed_at',
-    'entry_fee', 'entry_coverage', 'entry_covered_by', 'comp_reason_id',
+    'entry_fee', 'price_band_id', 'price_band_name', 'entry_coverage', 'entry_covered_by', 'comp_reason_id',
     'voucher_coverage',
     'amount_paid', 'payment_method', 'register_shift_id', 'prepaid_ahead', 'on_behalf_note', 'notes', 'visit_note',
 ])]
@@ -59,6 +59,17 @@ class Attendance extends Model
     public function compReason(): BelongsTo
     {
         return $this->belongsTo(CompReason::class);
+    }
+
+    /**
+     * The price tier this visit was sold at; null when the event had none,
+     * or the tier was since deleted (price_band_name still says which).
+     *
+     * @return BelongsTo<EventPriceBand, $this>
+     */
+    public function priceBand(): BelongsTo
+    {
+        return $this->belongsTo(EventPriceBand::class);
     }
 
     public function vouchers(): HasMany

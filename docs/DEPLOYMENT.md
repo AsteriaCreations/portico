@@ -455,6 +455,7 @@ GRANT SELECT ON `<portico>`.categories TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.comp_reasons TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.event_types TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.events TO 'portico_analyst'@'localhost';
+GRANT SELECT ON `<portico>`.event_price_bands TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.instructor_pay_rates TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.instructor_payouts TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.miscellaneous_payments TO 'portico_analyst'@'localhost';
@@ -505,7 +506,7 @@ on them. Each view keeps only these columns:
 | View | Columns |
 |---|---|
 | `analyst_members` | `id, member_number, category_id, is_active, subscription_eligible, on_watchlist, is_banned, banned_until, missing_paperwork, is_deceased, sponsor_id, email_opt_in, probation_override_start, date_vetted, created_at, updated_at` |
-| `analyst_attendance` | `id, member_id, event_id, checked_in_by, checked_in_at, departed_at, entry_fee, entry_coverage, entry_covered_by, voucher_coverage, amount_paid, payment_method, comp_reason_id, register_shift_id, prepaid_ahead, created_at, updated_at` |
+| `analyst_attendance` | `id, member_id, event_id, checked_in_by, checked_in_at, departed_at, entry_fee, entry_coverage, entry_covered_by, voucher_coverage, amount_paid, payment_method, comp_reason_id, register_shift_id, prepaid_ahead, created_at, updated_at, price_band_id, price_band_name` |
 | `analyst_member_status_changes` | `id, member_id, status, value, changed_by, created_at` |
 | `analyst_comp_requests` | `id, event_id, member_id, comp_reason_id, requested_by, status, reviewed_by, reviewed_at, attendance_id, created_at, updated_at` |
 | `analyst_users` | `id, role, active, member_id, created_at` |

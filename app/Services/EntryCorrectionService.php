@@ -162,7 +162,10 @@ class EntryCorrectionService
      */
     private function newEntryCoverageCents(Attendance $attendance): int
     {
-        $breakdown = app(PricingService::class)->previewWithSelections($attendance->member, $attendance->event, regularSelected: true);
+        // The visit's own tier; if it was since deleted, the event's cheapest
+        // stands in (the fee itself is the row's snapshot either way).
+        $band = $attendance->event->hasPriceBands() ? ($attendance->priceBand ?? $attendance->event->cheapestPriceBand()) : null;
+        $breakdown = app(PricingService::class)->previewWithSelections($attendance->member, $attendance->event, regularSelected: true, band: $band);
 
         return min(Cents::of($attendance->entry_fee), $breakdown->entryCoverageCents);
     }

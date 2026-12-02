@@ -34,5 +34,7 @@ final readonly class CheckInRequest
         public int $ownVoucherAmountCents = 0,
         // A DoorDiscount to take off entry (e.g. a food donation); null = none.
         public int|string|null $doorDiscountId = null,
+        // The price tier picked, on an event with tiers; ignored otherwise.
+        public int|string|null $priceBandId = null,
     ) {}
 }

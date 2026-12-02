@@ -467,7 +467,15 @@
                 {{-- role="status" (implicit aria-live="polite" + aria-atomic) so this
                 announces itself to screen readers as pricingForm() selections
                 change it, without staff needing to re-navigate to it after every toggle. --}}
-                <p role="status" class="mt-3 text-xl font-bold">{{ __('Due: :amount', ['amount' => \App\Models\MembershipSetting::formatMoney($this->getLiveDueTotal())]) }}</p>
+                {{-- No figure until a tier is picked on a tiered event, so
+                there's no "door price" on screen to wave someone through at. --}}
+                <p role="status" class="mt-3 text-xl font-bold">
+                    @if ($this->needsPriceBand())
+                        {{ __('Due: pick a price tier first') }}
+                    @else
+                        {{ __('Due: :amount', ['amount' => \App\Models\MembershipSetting::formatMoney($this->getLiveDueTotal())]) }}
+                    @endif
+                </p>
 
                 @unless ($event->subscriptions_apply)
                     <p class="mt-1">{{ __('Subscriptions don\'t cover this event: subscribers pay full price.') }}</p>

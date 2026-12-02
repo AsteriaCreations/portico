@@ -202,6 +202,33 @@ class Event extends Model
     }
 
     /**
+     * Named entry prices, cheapest first. With any, the event is priced
+     * only from them -- see EventPriceBand.
+     *
+     * @return HasMany<EventPriceBand, $this>
+     */
+    public function priceBands(): HasMany
+    {
+        return $this->hasMany(EventPriceBand::class)->orderBy('sort_order')->orderBy('price')->orderBy('id');
+    }
+
+    public function hasPriceBands(): bool
+    {
+        return $this->relationLoaded('priceBands')
+            ? $this->priceBands->isNotEmpty()
+            : $this->priceBands()->exists();
+    }
+
+    /**
+     * The cheapest tier, for a visit whose entry is waived anyway (the Comp
+     * List, an approved comp request); null on an event without tiers.
+     */
+    public function cheapestPriceBand(): ?EventPriceBand
+    {
+        return $this->priceBands()->reorder()->orderBy('price')->orderBy('id')->first();
+    }
+
+    /**
      * Leaves out events made for a private rental. Everything that picks
      * "tonight's event" on its own -- the kiosk, check-in on sign-in, the
      * desk's default -- uses this, so a rental running alongside the night's
