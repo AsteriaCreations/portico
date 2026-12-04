@@ -12,6 +12,13 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Archive events automatically:** a new daily `events:archive-ended` command
+  (`scripts/run-archive-ended.bat`) archives each event once it ended more than a set number of
+  days ago (*Membership Settings → Archive events after (days)*, 30 by default), recorded as the
+  system user, so the Events list keeps to what's current. The wait keeps an event's tabs open for
+  late corrections and approvals; upcoming events are never touched, archived events still count
+  in every report, and Unarchive puts one back. Behind a new Feature Flag, off by default; register
+  the scheduled task to use it. Migration.
 - Check-In Desk: where the Discount picker would be, a line says why it isn't there: no entry
   fee for this event, pick a price tier first, or no door discounts switched on. A club that has
   never set up a discount sees nothing. The closed "Payment options" fold's summary now names the

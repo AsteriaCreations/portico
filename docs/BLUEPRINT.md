@@ -238,7 +238,10 @@ CREATE TABLE event_price_bands (
 -- default events list; read-only, with every attendance/payment/comp row kept. A past event
 -- can always be archived, an upcoming one only while it has no attendance. Delete is allowed
 -- only for an event nothing references (no attendance, comp requests, day passes or ban
--- exceptions); otherwise archive. starts_at must be on event_date; fees are >= 0.
+-- exceptions); otherwise archive. With the auto_archive_events flag on, events:archive-ended
+-- (daily) archives events that ended more than auto_archive_events_after_days (default 30) ago,
+-- archived_by = the system user; an event without ends_at counts from its event_date.
+-- starts_at must be on event_date; fees are >= 0.
 -- starts_at/ends_at are nullable at the DB level (the ~111 events that predate this
 -- feature stay null) but the EventForm requires both going forward, ends_at after starts_at.
 
