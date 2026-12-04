@@ -44,6 +44,10 @@ class ScheduledJobsWidget extends StatsOverviewWidget
             $stats[] = $this->statFor('events:depart-ended', __('Depart at event end'));
         }
 
+        if (MembershipSetting::current()->auto_archive_events) {
+            $stats[] = $this->statFor('events:archive-ended', __('Archive ended events'));
+        }
+
         if (MembershipSetting::current()->upstream_check_enabled) {
             $stats[] = $this->statFor('upstream:check', __('Upstream check'));
         }

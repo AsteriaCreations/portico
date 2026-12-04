@@ -77,7 +77,7 @@ MEMBER MANAGEMENT
 EVENTS
 ------
 - Event CRUD with fixed cost (Admin-only edits)
-- Archive / unarchive events (Admin+): retires an event from the desk and default list, read-only, history kept; delete only for an event with nothing recorded
+- Archive / unarchive events (Admin+): retires an event from the desk and default list, read-only, history kept; delete only for an event with nothing recorded; optional auto-archive N days (default 30) after an event ends, as the system user (events:archive-ended, timer-driven, flag off by default)
 - Events list: start time, arrivals count, Upcoming / Past and Archived filters
 - Concurrent same-day events
 - Midnight-spanning event detection (buffered window)

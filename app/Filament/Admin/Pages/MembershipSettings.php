@@ -78,6 +78,7 @@ class MembershipSettings extends Page
             'checkin_close_minutes_same_day',
             'first_visit_after_close_enabled',
             'desk_refund_window_minutes',
+            'auto_archive_events_after_days',
             'kiosk_show_code_seconds',
             'kiosk_result_seconds',
             'kiosk_problem_result_seconds',
@@ -383,6 +384,14 @@ class MembershipSettings extends Page
                             ->integer()
                             ->minValue(1)
                             ->maxValue(240)
+                            ->required(),
+                        TextInput::make('auto_archive_events_after_days')
+                            ->label('Archive events after (days)')
+                            ->helperText(__('How many days after an event ends it is archived automatically. Until then its tabs stay open for corrections, visit removals and comp approvals. Only matters while "Archive events automatically" is on (Feature Flags).'))
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(3650)
                             ->required(),
                     ]),
                 Section::make(__('Check-In Desk'))
