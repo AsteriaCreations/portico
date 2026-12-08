@@ -471,7 +471,7 @@ trait ManagesCashBox
                 Textarea::make('notes')
                     ->maxLength(255),
             ])
-            ->visible(fn (): bool => (bool) $this->getOpenShift())
+            ->visible(fn (): bool => $this->getOpenShift() && ! $this->closeNeedsDropFirst())
             ->action(function (array $data): void {
                 if ($this->haltForTraining(__('Practice: cash-box action simulated.'))) {
                     return;
@@ -481,6 +481,7 @@ trait ManagesCashBox
 
                 $shift = $this->getOpenShift();
                 abort_unless($shift, 404);
+                abort_if($this->closeNeedsDropFirst(), 403);
 
                 $service = app(RegisterShiftService::class);
                 $dropAmount = ($data['record_drop'] ?? false) ? (float) ($data['drop_amount'] ?? 0) : 0.0;
@@ -540,6 +541,23 @@ trait ManagesCashBox
 
                 $notification->success()->send();
             });
+    }
+
+    /**
+     * Whether Close Box waits for a drop (require_drop_before_close): the
+     * open box has taken a cash payment and no drop is recorded yet.
+     */
+    public function closeNeedsDropFirst(): bool
+    {
+        $shift = $this->getOpenShift();
+
+        if (! $shift || ! MembershipSetting::current()->require_drop_before_close) {
+            return false;
+        }
+
+        $service = app(RegisterShiftService::class);
+
+        return $service->totalDropsCents($shift) === 0 && $service->cashReceivedCents($shift) > 0;
     }
 
     /**

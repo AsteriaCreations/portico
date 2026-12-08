@@ -149,6 +149,9 @@
                         @endif
                         {{ $this->closeShiftAction }}
                     </div>
+                    @if ($this->closeNeedsDropFirst())
+                        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Cash was taken on this box: record a drop before closing it.') }}</p>
+                    @endif
                 </x-desk-fold>
             @endif
         </x-filament::section>
