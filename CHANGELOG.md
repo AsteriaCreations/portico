@@ -12,6 +12,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Require a drop before closing the box:** once a box has taken any cash payment, the desk's
+  Close Box stays hidden (with a short note saying why) until a drop is recorded, so the envelopes
+  leave the box before the final count. A box that took no cash closes as usual, and the close is
+  re-checked server-side. Behind a new Feature Flag (*Require a drop before closing the box*), off
+  by default; needs `migrate`.
 - **Archive events automatically:** a new daily `events:archive-ended` command
   (`scripts/run-archive-ended.bat`) archives each event once it ended more than a set number of
   days ago (*Membership Settings → Archive events after (days)*, 30 by default), recorded as the
