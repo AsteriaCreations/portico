@@ -91,6 +91,7 @@ class FeatureFlags extends Page
             'kiosk_checkin_enabled',
             'staff_login_checkin_enabled',
             'issue_reports_enabled',
+            'suggestions_enabled',
             'private_rentals_enabled',
             'staff_scheduling_enabled',
             'event_timelines_enabled',
@@ -194,7 +195,11 @@ class FeatureFlags extends Page
                             ->required(),
                         Toggle::make('issue_reports_enabled')
                             ->label('Report a problem from the desk')
-                            ->helperText(__('Adds a "Report a problem" button to the Check-In Desk. It saves what the desk is showing (the event, the choices made, the admission decision, the price and the member\'s situation) with names, contact details, date of birth, notes and reasons left out, for Manager+ to review under Issue reports. Off by default.'))
+                            ->helperText(__('Adds a "Report a problem" button to the Check-In Desk. It saves what the desk is showing (the event, the choices made, the admission decision, the price and the member\'s situation) with names, contact details, date of birth, notes and reasons left out, for Manager+ to review under Reports & suggestions. Off by default.'))
+                            ->required(),
+                        Toggle::make('suggestions_enabled')
+                            ->label('Suggest an improvement')
+                            ->helperText(__('Adds "Suggest an improvement" to the user menu for every signed-in role. Suggestions go to Manager+ under Reports & suggestions, where a manager sets a status (Considering, Planned, Done, Not doing) and the sender gets a notification each time it changes. Off by default.'))
                             ->required(),
                         Toggle::make('private_rentals_enabled')
                             ->label('Private room rentals')

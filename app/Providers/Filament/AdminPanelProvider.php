@@ -112,6 +112,7 @@ class AdminPanelProvider extends PanelProvider
                     ->label('Change password')
                     ->icon('heroicon-o-key')
                     ->url(fn (): string => ChangePassword::getUrl()),
+                IssueReportResource::suggestImprovementAction(),
             ])
             ->databaseNotifications()
             // Warns before leaving a create/edit form (or closing an action

@@ -12,6 +12,15 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Suggest an improvement:** every signed-in role, Showrunner included, gets *Suggest an
+  improvement* in the user menu. A suggestion keeps only the note, the page it was sent from (ids
+  taken out of the path) and the sender's role, and rings the bell for every active Manager+. It
+  lands next to the desk's problem reports under the renamed **Reports & suggestions** (Records,
+  Manager+), which now has Kind and Status columns and shows open items by default. Manager+ sets
+  either kind to New, Considering, Planned, Done or Not doing with an optional note, kept in a new
+  append-only `issue_report_status_changes` ledger, and the sender gets a bell each time it really
+  changes. *Post to GitHub* sends a suggestion without a snapshot. Behind a new Feature Flag
+  (*Suggest an improvement*), off by default; needs `migrate`.
 - **Require a drop before closing the box:** once a box has taken any cash payment, the desk's
   Close Box stays hidden (with a short note saying why) until a drop is recorded, so the envelopes
   leave the box before the final count. A box that took no cash closes as usual, and the close is
