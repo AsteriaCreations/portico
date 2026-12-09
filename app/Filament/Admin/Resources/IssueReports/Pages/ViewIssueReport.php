@@ -39,7 +39,9 @@ class ViewIssueReport extends ViewRecord
                 ->icon(Heroicon::OutlinedFlag)
                 ->visible(fn (): bool => Gate::allows('changeStatus', $this->record))
                 ->modalHeading(__('Change status'))
-                ->modalDescription(__('Whoever sent this gets a notification with the new status and your note.'))
+                ->modalDescription(fn (): string => $this->record->kind === IssueReportKind::Suggestion
+                    ? __('Whoever sent this gets a notification with the new status and your note. Staff also see the status and note on the Suggestions page.')
+                    : __('Whoever sent this gets a notification with the new status and your note.'))
                 ->modalSubmitActionLabel(__('Save'))
                 ->fillForm(fn (): array => ['status' => $this->record->status()->value])
                 ->schema([

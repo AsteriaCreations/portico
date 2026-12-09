@@ -33,6 +33,7 @@ class OperationalDataReset
         'payment_method_corrections',
         'visit_removals',
         'desk_undos',
+        'issue_report_votes',
         'issue_report_status_changes',
         'issue_reports',
         'comp_requests',

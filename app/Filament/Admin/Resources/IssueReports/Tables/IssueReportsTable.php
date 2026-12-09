@@ -19,7 +19,7 @@ class IssueReportsTable
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('latestStatusChange'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('latestStatusChange')->withCount('votes'))
             ->columns([
                 TextColumn::make('id')
                     ->label('#'),
@@ -35,6 +35,9 @@ class IssueReportsTable
                     ->label('Status')
                     ->badge()
                     ->state(fn (IssueReport $record): IssueReportStatus => $record->status()),
+                TextColumn::make('votes_count')
+                    ->label('Votes')
+                    ->sortable(),
                 TextColumn::make('snapshot.event.name')
                     ->label('Event')
                     ->placeholder(__('—')),
