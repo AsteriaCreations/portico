@@ -281,7 +281,7 @@ class CheckIn extends Page implements HasTable
 
                 Notification::make()
                     ->title(__('Report #:id sent', ['id' => $report->id]))
-                    ->body(__('Thank you. A manager can find it under Issue reports.'))
+                    ->body(__('Thank you. A manager can find it under Reports & suggestions.'))
                     ->success()
                     ->send();
             });

@@ -2,7 +2,10 @@
 
 namespace App\Filament\Admin\Resources\IssueReports\Schemas;
 
+use App\Enums\IssueReportKind;
+use App\Enums\IssueReportStatus;
 use App\Models\IssueReport;
+use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -24,11 +27,23 @@ class IssueReportInfolist
                             ->dateTime(),
                         TextEntry::make('reportedBy.name')
                             ->label('Reported by'),
+                        TextEntry::make('status')
+                            ->label('Status')
+                            ->badge()
+                            ->state(fn (IssueReport $record): IssueReportStatus => $record->status()),
+                        TextEntry::make('kind')
+                            ->label('Kind')
+                            ->badge(),
                         TextEntry::make('snapshot.event.name')
                             ->label('Event')
-                            ->placeholder(__('—')),
+                            ->placeholder(__('—'))
+                            ->visible(fn (IssueReport $record): bool => $record->kind === IssueReportKind::Problem),
+                        TextEntry::make('snapshot.path')
+                            ->label('Sent from')
+                            ->placeholder(__('—'))
+                            ->visible(fn (IssueReport $record): bool => $record->kind === IssueReportKind::Suggestion),
                         TextEntry::make('note')
-                            ->label('What went wrong')
+                            ->label(fn (IssueReport $record): string => $record->kind === IssueReportKind::Suggestion ? __('Suggestion') : __('What went wrong'))
                             ->columnSpanFull(),
                         TextEntry::make('posted_url')
                             ->label('GitHub issue')
@@ -36,7 +51,28 @@ class IssueReportInfolist
                             ->placeholder(__('Not posted'))
                             ->columnSpanFull(),
                     ]),
+                Section::make(__('Status history'))
+                    ->visible(fn (IssueReport $record): bool => $record->statusChanges()->exists())
+                    ->schema([
+                        RepeatableEntry::make('statusChanges')
+                            ->hiddenLabel()
+                            ->columns(4)
+                            ->schema([
+                                TextEntry::make('created_at')
+                                    ->label('When')
+                                    ->dateTime(),
+                                TextEntry::make('status')
+                                    ->label('Status')
+                                    ->badge(),
+                                TextEntry::make('changedBy.name')
+                                    ->label('By'),
+                                TextEntry::make('note')
+                                    ->label('Note')
+                                    ->placeholder(__('—')),
+                            ]),
+                    ]),
                 Section::make(__('Snapshot'))
+                    ->visible(fn (IssueReport $record): bool => $record->kind === IssueReportKind::Problem)
                     ->description(__('What the desk was showing, without names, contact details, date of birth, notes or reasons. Copy it to share for troubleshooting.'))
                     ->schema([
                         TextEntry::make('snapshot_json')

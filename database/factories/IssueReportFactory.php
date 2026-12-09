@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\IssueReportKind;
 use App\Models\IssueReport;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -22,5 +23,14 @@ class IssueReportFactory extends Factory
             'snapshot' => ['page' => 'check-in'],
             'reported_by' => User::factory(),
         ];
+    }
+
+    public function suggestion(): static
+    {
+        return $this->state([
+            'page' => 'members',
+            'kind' => IssueReportKind::Suggestion,
+            'snapshot' => ['page' => 'members', 'path' => 'admin/members'],
+        ]);
     }
 }

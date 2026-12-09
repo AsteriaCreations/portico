@@ -2,16 +2,20 @@
 
 namespace App\Filament\Admin\Resources\IssueReports\Pages;
 
+use App\Enums\IssueReportKind;
+use App\Enums\IssueReportStatus;
 use App\Enums\Role;
 use App\Filament\Admin\Resources\IssueReports\IssueReportResource;
 use App\Filament\Admin\Resources\Members\MemberResource;
 use App\Services\IssueReportService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -30,6 +34,39 @@ class ViewIssueReport extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('changeStatus')
+                ->label(__('Change status'))
+                ->icon(Heroicon::OutlinedFlag)
+                ->visible(fn (): bool => Gate::allows('changeStatus', $this->record))
+                ->modalHeading(__('Change status'))
+                ->modalDescription(__('Whoever sent this gets a notification with the new status and your note.'))
+                ->modalSubmitActionLabel(__('Save'))
+                ->fillForm(fn (): array => ['status' => $this->record->status()->value])
+                ->schema([
+                    Select::make('status')
+                        ->label(__('Status'))
+                        ->options(IssueReportStatus::class)
+                        ->required(),
+                    Textarea::make('note')
+                        ->label(__('Note for the sender (optional)'))
+                        ->maxLength(1000)
+                        ->rows(3),
+                ])
+                ->action(function (array $data): void {
+                    abort_unless(Gate::allows('changeStatus', $this->record), 403);
+
+                    $status = $data['status'] instanceof IssueReportStatus ? $data['status'] : IssueReportStatus::from($data['status']);
+
+                    app(IssueReportService::class)->changeStatus($this->record, auth()->user(), $status, $data['note'] ?? null);
+
+                    Notification::make()
+                        ->title(__('Status set to :status', ['status' => $status->getLabel()]))
+                        ->success()
+                        ->send();
+
+                    $this->record->unsetRelation('statusChanges');
+                    $this->record->unsetRelation('latestStatusChange');
+                }),
             Action::make('postToGitHub')
                 ->label(__('Post to GitHub'))
                 ->icon(Heroicon::OutlinedArrowUpTray)
@@ -40,7 +77,9 @@ class ViewIssueReport extends ViewRecord
                 ->modalDescription(__('Opens an issue with this note and the snapshot. Read the note first: it is sent as written here, so take out anyone\'s name.'))
                 ->modalSubmitActionLabel(__('Post'))
                 ->fillForm(fn (): array => [
-                    'title' => __('Desk problem: :note', ['note' => Str::limit($this->record->note, 70)]),
+                    'title' => $this->record->kind === IssueReportKind::Suggestion
+                        ? __('Suggestion: :note', ['note' => Str::limit($this->record->note, 70)])
+                        : __('Desk problem: :note', ['note' => Str::limit($this->record->note, 70)]),
                     'note' => $this->record->note,
                 ])
                 ->schema([
@@ -49,7 +88,7 @@ class ViewIssueReport extends ViewRecord
                         ->required()
                         ->maxLength(200),
                     Textarea::make('note')
-                        ->label(__('What went wrong'))
+                        ->label(fn (): string => $this->record->kind === IssueReportKind::Suggestion ? __('Suggestion') : __('What went wrong'))
                         ->required()
                         ->maxLength(2000)
                         ->rows(4),

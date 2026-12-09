@@ -12,8 +12,8 @@ class IssueReportPolicy extends RoleGatedPolicy
     protected Role $minimumRole = Role::Manager;
 
     // Append-only: no edit or delete path for anyone, ever. Rows are written
-    // only by IssueReportService (the desk's "Report a problem"), never
-    // through a form.
+    // only by IssueReportService (the desk's "Report a problem" and the user
+    // menu's "Suggest an improvement"), never through a form.
     public function create(User $user): bool
     {
         return false;
@@ -32,5 +32,14 @@ class IssueReportPolicy extends RoleGatedPolicy
     public function deleteAny(User $user): bool
     {
         return false;
+    }
+
+    /**
+     * Manager+ sets a report's status (a new IssueReportStatusChange row;
+     * the report itself never changes).
+     */
+    public function changeStatus(User $user, Model $model): bool
+    {
+        return $user->role->atLeast(Role::Manager);
     }
 }

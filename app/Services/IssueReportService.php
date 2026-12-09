@@ -2,15 +2,19 @@
 
 namespace App\Services;
 
+use App\Enums\IssueReportKind;
+use App\Enums\IssueReportStatus;
 use App\Enums\Role;
 use App\Filament\Admin\Resources\IssueReports\IssueReportResource;
 use App\Models\Event;
 use App\Models\EventPriceBand;
 use App\Models\IssueReport;
+use App\Models\IssueReportStatusChange;
 use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +35,11 @@ use RuntimeException;
  * the same member always gets the same one, so two reports about one person
  * line up, but only this installation's APP_KEY can match it back
  * (findMemberByRef()).
+ *
+ * "Suggest an improvement" (suggest()) writes the same kind of row from the
+ * user menu on any page, with a much smaller snapshot: which page, which
+ * role, when. Manager+ moves either kind through IssueReportStatus
+ * (changeStatus()), and the sender hears about each change.
  */
 class IssueReportService
 {
@@ -89,6 +98,96 @@ class IssueReportService
     }
 
     /**
+     * "Suggest an improvement" from the user menu, open to every signed-in
+     * role. $url is the page it was sent from (the browser's Referer); only
+     * its path is kept, with every number in it swapped for {id}, so a
+     * member's edit page doesn't name the member.
+     */
+    public function suggest(User $staff, string $note, ?string $url): IssueReport
+    {
+        $path = $this->pagePath($url);
+
+        // "admin/members/{id}/edit" -> "members"; the panel root is "dashboard".
+        $segments = explode('/', $path);
+
+        if ($segments[0] === Filament::getPanel('admin')->getPath()) {
+            array_shift($segments);
+        }
+
+        $page = Str::limit($segments[0] ?? '' ?: 'dashboard', 37);
+
+        $report = IssueReport::create([
+            'page' => $page,
+            'kind' => IssueReportKind::Suggestion,
+            'note' => $note,
+            'snapshot' => [
+                'page' => $page,
+                'path' => $path,
+                'captured_at' => now()->toIso8601String(),
+                'timezone' => config('app.timezone'),
+                'schema_version' => DB::table('migrations')->max('migration'),
+                'staff_role' => $staff->role->value,
+            ],
+            'reported_by' => $staff->id,
+        ]);
+
+        $this->notifyManagers($report, $staff);
+
+        return $report;
+    }
+
+    /**
+     * Manager+ moves a report or suggestion to $status: a new
+     * IssueReportStatusChange row, never an edit. The sender gets a bell when
+     * the status really changes (setting the same one again only adds a
+     * note), unless they set it themselves.
+     */
+    public function changeStatus(IssueReport $report, User $manager, IssueReportStatus $status, ?string $note = null): IssueReportStatusChange
+    {
+        $previous = $report->status();
+
+        $change = $report->statusChanges()->create([
+            'status' => $status,
+            'note' => filled($note) ? $note : null,
+            'changed_by' => $manager->id,
+        ]);
+
+        $report->unsetRelation('latestStatusChange');
+
+        $sender = $report->reportedBy;
+
+        if ($status !== $previous && $sender && $sender->active && $sender->isNot($manager)) {
+            $what = $report->kind === IssueReportKind::Suggestion
+                ? __('Your suggestion #:id is now :status', ['id' => $report->id, 'status' => $status->getLabel()])
+                : __('Your problem report #:id is now :status', ['id' => $report->id, 'status' => $status->getLabel()]);
+
+            $notification = Notification::make()
+                ->title($what)
+                ->body(filled($note) ? Str::limit($note, 200) : Str::limit($report->note, 120));
+
+            // sendNow(), not ->sendToDatabase(): this app runs no queue worker.
+            LaravelNotification::sendNow($sender, $notification->toDatabase());
+        }
+
+        return $change;
+    }
+
+    /**
+     * The path of the page a suggestion came from, with numbers swapped for
+     * {id} and the query string dropped. "unknown" when there is no URL.
+     */
+    private function pagePath(?string $url): string
+    {
+        $path = trim((string) parse_url((string) $url, PHP_URL_PATH), '/');
+
+        if ($path === '') {
+            return 'unknown';
+        }
+
+        return Str::limit((string) preg_replace('#(?<=/|^)\d+(?=/|$)#', '{id}', $path), 200, '');
+    }
+
+    /**
      * Whether this installation has a repository and token to post to
      * (config/services.php "github_issues"). Without both, there is no
      * "Post to GitHub" button.
@@ -116,18 +215,26 @@ class IssueReportService
             throw new RuntimeException(__('Posting to GitHub is not set up on this installation.'));
         }
 
-        $json = (string) json_encode($report->snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($report->kind === IssueReportKind::Suggestion) {
+            // A suggestion's snapshot is only page/role/time, all in this line.
+            $body = implode("\n\n", [
+                '**Suggestion:** '.$note,
+                "Suggestion #{$report->id} from the {$report->page} page, {$report->created_at->toIso8601String()}, sent by a {$report->snapshot['staff_role']} login.",
+            ]);
+        } else {
+            $json = (string) json_encode($report->snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        // GitHub refuses an issue body over 65,536 characters.
-        if (mb_strlen($json) > 60000) {
-            $json = mb_substr($json, 0, 60000)."\n… (cut short; the full snapshot is issue report #{$report->id} on the box)";
+            // GitHub refuses an issue body over 65,536 characters.
+            if (mb_strlen($json) > 60000) {
+                $json = mb_substr($json, 0, 60000)."\n… (cut short; the full snapshot is issue report #{$report->id} on the box)";
+            }
+
+            $body = implode("\n\n", [
+                '**What went wrong:** '.$note,
+                "Issue report #{$report->id} from the {$report->page} page, {$report->created_at->toIso8601String()}, reported by a {$report->snapshot['staff_role']} login.",
+                "```json\n{$json}\n```",
+            ]);
         }
-
-        $body = implode("\n\n", [
-            '**What went wrong:** '.$note,
-            "Issue report #{$report->id} from the {$report->page} page, {$report->created_at->toIso8601String()}, reported by a {$report->snapshot['staff_role']} login.",
-            "```json\n{$json}\n```",
-        ]);
 
         try {
             $response = Http::withToken((string) config('services.github_issues.token'))
@@ -172,11 +279,13 @@ class IssueReportService
         }
 
         $notification = Notification::make()
-            ->title(__('Problem reported from the desk (#:id)', ['id' => $report->id]))
+            ->title($report->kind === IssueReportKind::Suggestion
+                ? __('Suggestion (#:id)', ['id' => $report->id])
+                : __('Problem reported from the desk (#:id)', ['id' => $report->id]))
             ->body(Str::limit($report->note, 120))
             ->actions([
                 Action::make('view')
-                    ->label('View report')
+                    ->label(__('View'))
                     ->url(IssueReportResource::getUrl('view', ['record' => $report]))
                     ->markAsRead(),
             ]);
