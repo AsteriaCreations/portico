@@ -54,6 +54,11 @@ class IssueReport extends Model
         return $this->hasMany(IssueReportStatusChange::class);
     }
 
+    public function votes(): HasMany
+    {
+        return $this->hasMany(IssueReportVote::class);
+    }
+
     public function latestStatusChange(): HasOne
     {
         return $this->hasOne(IssueReportStatusChange::class)->latestOfMany();

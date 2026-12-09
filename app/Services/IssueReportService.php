@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\EventPriceBand;
 use App\Models\IssueReport;
 use App\Models\IssueReportStatusChange;
+use App\Models\IssueReportVote;
 use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\User;
@@ -18,9 +19,11 @@ use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification as LaravelNotification;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
@@ -170,6 +173,35 @@ class IssueReportService
         }
 
         return $change;
+    }
+
+    /**
+     * A +1 on a suggestion from the Suggestions page ($up true), or taking
+     * it back ($up false). Only suggestions, never your own, and only with
+     * the vote-on-suggestions gate; problem reports carry a snapshot and stay
+     * Manager+.
+     *
+     * @throws ValidationException when the vote isn't allowed
+     */
+    public function vote(User $user, IssueReport $report, bool $up): void
+    {
+        $refuse = fn (string $message) => throw ValidationException::withMessages(['vote' => $message]);
+
+        if (! Gate::forUser($user)->allows('vote-on-suggestions') || $report->kind !== IssueReportKind::Suggestion) {
+            $refuse(__('You can\'t vote on this.'));
+        }
+
+        if ($report->reported_by === $user->id) {
+            $refuse(__('You can\'t vote on your own suggestion.'));
+        }
+
+        if (! $up) {
+            IssueReportVote::where('issue_report_id', $report->id)->where('user_id', $user->id)->delete();
+
+            return;
+        }
+
+        IssueReportVote::firstOrCreate(['issue_report_id' => $report->id, 'user_id' => $user->id]);
     }
 
     /**

@@ -55,7 +55,7 @@ class IssueReportResource extends Resource
             ->icon(Heroicon::OutlinedLightBulb)
             ->visible(fn (): bool => MembershipSetting::current()->suggestions_enabled && auth()->check())
             ->modalHeading(__('Suggest an improvement'))
-            ->modalDescription(__('An idea that would make this system easier to use, or something it should do and doesn\'t. A manager reads every one, and you\'ll get a notification when its status changes.'))
+            ->modalDescription(__('An idea that would make this system easier to use, or something it should do and doesn\'t. A manager reads every one, and you\'ll get a notification when its status changes. Other staff can read it and +1 it on the Suggestions page, without your name.'))
             ->modalSubmitActionLabel(__('Send suggestion'))
             ->schema([
                 Textarea::make('note')

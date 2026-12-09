@@ -262,6 +262,11 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('build-staff-schedule', fn (User $user): bool => $user->role->atLeast(Role::Admin) && MembershipSetting::current()->staff_scheduling_enabled);
 
+        // The Suggestions page: read and +1 other staff's suggestions. Sending
+        // one (the user menu) is open to every role; Showrunner stays out of
+        // everything else. See IssueReportService::vote().
+        Gate::define('vote-on-suggestions', fn (User $user): bool => $user->role->atLeast(Role::Volunteer) && MembershipSetting::current()->suggestions_enabled);
+
         Gate::define('record-shifts-worked', fn (User $user): bool => $user->role->atLeast(Role::Manager) && MembershipSetting::current()->staff_scheduling_enabled);
 
         // For staff who don't use the app yet. See ShiftAvailabilityService.

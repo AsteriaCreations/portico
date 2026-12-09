@@ -12,6 +12,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Vote on suggestions:** a new **Suggestions** page (Staff, Volunteer+, with *Suggest an
+  improvement* on) lists every suggestion with its status and the note left with it, most votes
+  first and open ones by default, without saying who sent it. **+1** adds a vote and pressing it
+  again takes it back; nobody votes on their own. Votes show in a new column on Reports &
+  suggestions. Needs `migrate` (`issue_report_votes`).
 - **Suggest an improvement:** every signed-in role, Showrunner included, gets *Suggest an
   improvement* in the user menu. A suggestion keeps only the note, the page it was sent from (ids
   taken out of the path) and the sender's role, and rings the bell for every active Manager+. It

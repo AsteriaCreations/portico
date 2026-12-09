@@ -199,7 +199,7 @@ class FeatureFlags extends Page
                             ->required(),
                         Toggle::make('suggestions_enabled')
                             ->label('Suggest an improvement')
-                            ->helperText(__('Adds "Suggest an improvement" to the user menu for every signed-in role. Suggestions go to Manager+ under Reports & suggestions, where a manager sets a status (Considering, Planned, Done, Not doing) and the sender gets a notification each time it changes. Off by default.'))
+                            ->helperText(__('Adds "Suggest an improvement" to the user menu for every signed-in role. Suggestions go to Manager+ under Reports & suggestions, where a manager sets a status (Considering, Planned, Done, Not doing) and the sender gets a notification each time it changes. Volunteer+ also gets a Suggestions page to read the others\' suggestions (without who sent them) and +1 the ones they\'d like. Off by default.'))
                             ->required(),
                         Toggle::make('private_rentals_enabled')
                             ->label('Private room rentals')
