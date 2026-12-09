@@ -111,6 +111,12 @@ releases below could carry small breaking changes in a minor release.
 - Each CI test suite is split across three runners (every third test file each). The required check names are
   unchanged: a gate job under each name passes only when all of its shards do.
 
+### Fixed
+
+- Filament's published `public/` assets now match the locked Filament 5.12.4. The bump left them at
+  5.12.0, so `composer install` on a deployed box rewrote them and the next `deploy.ps1` refused to run
+  on a dirty working tree.
+
 ## [1.2.0] — 2026-11-22
 
 **Analytics, event timelines, and fixes at the door.** The Analytics page is rebuilt around one
