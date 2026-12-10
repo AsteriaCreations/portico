@@ -102,12 +102,12 @@ test('re-uploading the same file never credits anyone twice', function () {
     expect(Voucher::where('member_id', $member->id)->count())->toBe(2);
 });
 
-test('the template and upload are Admin+ only, like issuing a voucher by hand', function () {
+test('the template and upload are open to a Manager, like issuing a voucher by hand', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Manager]));
 
     Livewire::test(ListVouchers::class)
-        ->assertActionHidden('downloadVoucherTemplate')
-        ->assertActionHidden('bulkUploadVouchers');
+        ->assertActionVisible('downloadVoucherTemplate')
+        ->assertActionVisible('bulkUploadVouchers');
 });
 
 test('the template downloads with the columns the importer reads', function () {
@@ -170,8 +170,8 @@ test('the check reports each row with its matched member and the same problems t
     ])->and(Voucher::count())->toBe(1);
 });
 
-test('checking a file is Admin+ only, like the upload', function () {
+test('checking a file is open to a Manager, like the upload', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Manager]));
 
-    Livewire::test(ListVouchers::class)->assertActionHidden('checkVoucherFile');
+    Livewire::test(ListVouchers::class)->assertActionVisible('checkVoucherFile');
 });

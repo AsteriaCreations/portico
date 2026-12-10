@@ -110,6 +110,8 @@ releases below could carry small breaking changes in a minor release.
   cancels that branch's older, still-running CI run.
 - Each CI test suite is split across three runners (every third test file each). The required check names are
   unchanged: a gate job under each name passes only when all of its shards do.
+- Managers can now issue and correct vouchers on the Vouchers page, and use its template, file check and
+  bulk upload. These were Admin+ only. The ledger stays append-only.
 
 ### Fixed
 
