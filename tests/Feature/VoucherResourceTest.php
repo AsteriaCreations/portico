@@ -35,10 +35,29 @@ test('a door volunteer has no access to the vouchers resource at all', function 
     $this->get('/admin/vouchers')->assertForbidden();
 });
 
-test('a manager cannot issue a voucher, only admin and owner can', function () {
-    $this->actingAs(User::factory()->create(['role' => Role::Manager]));
-
+test('door cannot issue a voucher, manager and above can', function () {
+    $this->actingAs(User::factory()->create(['role' => Role::Door]));
     $this->get('/admin/vouchers/create')->assertForbidden();
+
+    $this->actingAs(User::factory()->create(['role' => Role::Manager]));
+    $this->get('/admin/vouchers/create')->assertOk();
+});
+
+test('a manager can issue voucher credit, recorded_by defaults to them', function () {
+    $manager = User::factory()->create(['role' => Role::Manager]);
+    $this->actingAs($manager);
+    $member = Member::factory()->create();
+
+    Livewire::test(CreateVoucher::class)
+        ->fillForm([
+            'member_id' => $member->id,
+            'amount' => 15,
+            'reason' => 'volunteer thank-you',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Voucher::where('member_id', $member->id)->sole()->recorded_by)->toBe($manager->id);
 });
 
 test('an admin can issue voucher credit, recorded_by defaults to them', function () {

@@ -20,10 +20,10 @@ class VoucherPolicy extends RoleGatedPolicy
         return parent::viewAny($user) && MembershipSetting::current()->vouchers_enabled;
     }
 
-    // Issuing a row (including a correction) is Admin+ only.
+    // Issuing a row (including a correction) is Manager+.
     public function create(User $user): bool
     {
-        return $user->role->atLeast(Role::Admin);
+        return $user->role->atLeast(Role::Manager);
     }
 
     // Append-only ledger: no edit or delete path for anyone, ever. A
