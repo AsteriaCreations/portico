@@ -12,6 +12,15 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Comp access per person, and Manager approval at the desk.** On the Users page, an Admin+ picks
+  each Door login's **Comp entry at the desk**: *Door-allowed reasons only* (the default, so upgrading
+  changes nothing), *Any reason, with a Manager's PIN*, or *Any reason*. Under *with a Manager's PIN*,
+  picking another reason shows **Approving Manager** and **Manager PIN**: a Manager+ picks their name and
+  types the 4-6 digit desk PIN they set on **My account** (their sign-in password is never typed at the
+  desk). A wrong PIN refuses the whole check-in; five wrong PINs lock that Manager's approvals for 15
+  minutes. The visit records who approved (*Comp approved by*, on the event's Attendance tab, next to a
+  new *Comp reason* column). Needs `migrate` (`users.desk_comp_access`, `users.desk_pin`,
+  `attendance.comp_approved_by`; `analyst_attendance` gains `comp_approved_by`).
 - **Visits needed before bringing a guest:** a new Membership Settings field under Guests. A
   member can register a guest at the Check-In Desk only once they have that many arrived visits
   before tonight (tonight's doesn't count; `prior_visits` does). The desk shows "Cannot bring a

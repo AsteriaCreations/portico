@@ -109,6 +109,14 @@ class AttendanceRelationManager extends RelationManager
                 TextColumn::make('checkedInBy.name')
                     ->label('Checked in by')
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('compReason.name')
+                    ->label(__('Comp reason'))
+                    ->toggleable(isToggledHiddenByDefault: true),
+                // Set when a login needed a Manager's desk PIN for the comp
+                // (DeskApprovalService); blank for every other comp.
+                TextColumn::make('compApprovedBy.name')
+                    ->label(__('Comp approved by'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('notes')
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

@@ -76,7 +76,7 @@ All are Manager+ unless noted. In the left nav they share one entry, **Club setu
 
 | Screen | What it's for |
 |---|---|
-| **Users** | Staff accounts and their role. Password strength is enforced; you can't lock yourself or the last Owner out. "Require password change at next login" forces a user to set a new password before doing anything else in the panel. |
+| **Users** | Staff accounts and their role. Password strength is enforced; you can't lock yourself or the last Owner out. "Require password change at next login" forces a user to set a new password before doing anything else in the panel. For a Door login, **Comp entry at the desk** picks which comp reasons they may use: *Door-allowed reasons only* (the default), *Any reason, with a Manager's PIN* (any other reason needs a Manager to pick their name and type their desk PIN at the desk, and the visit records who approved), or *Any reason*. Managers set their 4–6 digit desk PIN on **My account**; five wrong tries lock it for 15 minutes. |
 | **Feature Flags** | Turn optional features on/off — see below. |
 | **Membership Settings** | The operational tunables — see below. |
 | **Role Labels** | Per-role display-name aliases — see "Roles" above. |

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Enums\Role;
 use App\Filament\Concerns\TranslatesPageLabels;
 use App\Models\Member;
 use App\Services\MemberSelfLinkNotifier;
@@ -79,10 +80,33 @@ class MyAccount extends Page
                     ->password()
                     ->revealable()
                     ->currentPassword()
-                    ->required(fn (Get $get): bool => self::contactEmailChanged($get('contact_email')))
-                    ->visible(fn (Get $get): bool => self::contactEmailChanged($get('contact_email')))
+                    ->required(fn (Get $get): bool => self::needsCurrentPassword($get))
+                    ->visible(fn (Get $get): bool => self::needsCurrentPassword($get))
                     ->dehydrated(false)
-                    ->helperText(__('Needed to change your preferred email.')),
+                    ->helperText(__('Needed to change your preferred email or desk PIN.')),
+                // Manager+ only: approving another login's comp at the desk
+                // (DeskApprovalService). Hashed; blank keeps the current one.
+                TextInput::make('desk_pin')
+                    ->label('Desk approval PIN')
+                    ->password()
+                    ->autocomplete('new-password')
+                    ->extraInputAttributes(['inputmode' => 'numeric'])
+                    ->regex('/^\d{4,6}$/')
+                    ->validationMessages(['regex' => __('Use 4 to 6 digits.')])
+                    ->confirmed()
+                    ->live(onBlur: true)
+                    ->dehydrated(fn ($state): bool => filled($state))
+                    ->helperText(fn (): string => auth()->user()->desk_pin !== null
+                        ? __("Set. Type a new one to change it. A Manager types this at the Check-In Desk to approve a comp someone else can't give alone; never share it.")
+                        : __("4 to 6 digits. A Manager types this at the Check-In Desk to approve a comp someone else can't give alone; never share it."))
+                    ->visible(fn (): bool => self::mayApprove()),
+                TextInput::make('desk_pin_confirmation')
+                    ->label('Confirm desk PIN')
+                    ->password()
+                    ->autocomplete('new-password')
+                    ->required(fn (Get $get): bool => filled($get('desk_pin')))
+                    ->dehydrated(false)
+                    ->visible(fn (Get $get): bool => self::mayApprove() && filled($get('desk_pin'))),
                 // Self-service only while unlinked: once set, only an Admin
                 // (Users resource) can change it, so an account can't hop
                 // between member records. Options come from
@@ -129,6 +153,10 @@ class MyAccount extends Page
                     $user->member_id = (int) $data['member_id'];
                 }
 
+                if (self::mayApprove() && filled($data['desk_pin'] ?? null)) {
+                    $user->forceFill(['desk_pin' => $data['desk_pin']]);
+                }
+
                 $user->update([
                     'contact_email' => self::normalize($data['contact_email'] ?? null),
                     'email_opt_in' => (bool) ($data['email_opt_in'] ?? true),
@@ -140,6 +168,8 @@ class MyAccount extends Page
                 }
 
                 $this->data['current_password'] = null;
+                $this->data['desk_pin'] = null;
+                $this->data['desk_pin_confirmation'] = null;
 
                 Notification::make()->title(__('Account updated'))->success()->send();
 
@@ -148,6 +178,16 @@ class MyAccount extends Page
                     $this->redirect(static::getUrl());
                 }
             });
+    }
+
+    private static function needsCurrentPassword(Get $get): bool
+    {
+        return self::contactEmailChanged($get('contact_email')) || (self::mayApprove() && filled($get('desk_pin')));
+    }
+
+    private static function mayApprove(): bool
+    {
+        return auth()->user()->role->atLeast(Role::Manager);
     }
 
     private static function contactEmailChanged(?string $contactEmail): bool

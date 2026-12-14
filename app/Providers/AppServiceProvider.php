@@ -104,13 +104,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('grant-manager-subscription-perk', fn (User $user): bool => in_array($user->role, [Role::Manager, Role::Owner], true)
             && MembershipSetting::current()->manager_perk_enabled);
 
-        // Manager+ comps with any reason. Door may comp only with an active
-        // reason an Admin marked door_allowed (e.g. "Brought donation
-        // items"), so a forged payload naming any other reason -- or none --
-        // is still ignored. Callers pass the chosen reason: Gate::allows(
-        // 'grant-event-comp', [$reason]).
-        Gate::define('grant-event-comp', fn (User $user, ?CompReason $reason = null): bool => $user->role->atLeast(Role::Manager)
-            || ($user->role->atLeast(Role::Door) && $reason !== null && $reason->active && $reason->door_allowed));
+        // Manager+ comps with any reason. Door may comp with an active reason
+        // an Admin marked door_allowed (e.g. "Brought donation items"), or
+        // with any active one when its login's desk_comp_access allows it
+        // (User::canCompWith()) -- under "with a Manager's PIN" only once
+        // DeskApprovalService has checked that Manager's PIN and passed them
+        // here as $approver. A forged payload naming any other reason -- or
+        // none -- is still ignored. Callers pass the chosen reason:
+        // Gate::allows('grant-event-comp', [$reason]).
+        Gate::define('grant-event-comp', fn (User $user, ?CompReason $reason = null, ?User $approver = null): bool => $user->canCompWith($reason)
+            || ($user->needsApprovalToCompWith($reason) && $approver !== null && $approver->canApproveDeskComps()));
 
         // A fixed amount off entry at check-in (App\Models\DoorDiscount,
         // e.g. a food donation). Anyone who checks people in may apply one.
