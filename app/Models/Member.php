@@ -704,6 +704,40 @@ class Member extends Model
     }
 
     /**
+     * Whether this member has visited enough times before the visit
+     * $attendance records to register a guest on it, under Membership
+     * Settings' "Visits needed before bringing a guest" (blank = no
+     * minimum). Counts arrived visits before this one plus prior_visits;
+     * tonight's own visit never counts.
+     */
+    public function hasVisitsToSponsorGuests(Attendance $attendance): bool
+    {
+        $min = MembershipSetting::current()->min_visits_before_guests;
+
+        if (! $min) {
+            return true;
+        }
+
+        if (! $attendance->checked_in_at) {
+            return false;
+        }
+
+        return $this->visitsBefore($attendance) >= $min;
+    }
+
+    /**
+     * Arrived visits before the one $attendance records, plus visits from
+     * before these records (prior_visits).
+     */
+    public function visitsBefore(Attendance $attendance): int
+    {
+        return $this->prior_visits + $this->attendance()
+            ->whereNotNull('checked_in_at')
+            ->where('checked_in_at', '<', $attendance->checked_in_at)
+            ->count();
+    }
+
+    /**
      * Next available member_number, for MemberObserver to assign on create.
      * A plain MAX+1 rather than a counter table — a collision under
      * concurrent creates surfaces as a unique-constraint violation on

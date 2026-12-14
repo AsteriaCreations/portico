@@ -406,8 +406,10 @@
                     </p>
 
                     {{-- Nothing at all when guests are switched off (Feature Flags);
-                    the probation note only when that's what's stopping them. --}}
-                    @if ($member->canSponsorGuests() && ! $member->hasGuestAllowanceLeft($attendance))
+                    otherwise a note naming whatever is stopping them. --}}
+                    @if ($member->canSponsorGuests() && ! $member->hasVisitsToSponsorGuests($attendance))
+                        <p class="mt-2 text-sm text-gray-500">{{ __('Cannot bring a guest yet — needs :min visits before tonight (has :count).', ['min' => \App\Models\MembershipSetting::current()->min_visits_before_guests, 'count' => $member->visitsBefore($attendance)]) }}</p>
+                    @elseif ($member->canSponsorGuests() && ! $member->hasGuestAllowanceLeft($attendance))
                         <p class="mt-2 text-sm text-gray-500">{{ __('Guest limit reached — :max per member per night.', ['max' => \App\Models\MembershipSetting::current()->max_guests_per_night]) }}</p>
                     @elseif ($member->canSponsorGuests())
                         <div class="mt-4">

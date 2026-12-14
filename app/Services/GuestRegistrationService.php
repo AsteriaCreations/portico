@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * A member registering a guest at the desk: a new Guest-category member
  * with sponsor_id set, so the sponsor stays accountable for them (see
  * MemberObserver). Only a sponsor who has arrived for tonight's event, can
- * sponsor guests (Member::canSponsorGuests()) and has guest allowance left.
+ * sponsor guests (Member::canSponsorGuests()), has visited enough times
+ * before (Member::hasVisitsToSponsorGuests()) and has guest allowance left.
  */
 class GuestRegistrationService
 {
@@ -30,6 +31,7 @@ class GuestRegistrationService
             && $sponsorAttendance?->checked_in_at
             && $sponsorAttendance->member_id === $sponsor->id
             && $sponsor->canSponsorGuests()
+            && $sponsor->hasVisitsToSponsorGuests($sponsorAttendance)
             && $this->rentalAllowsGuestsFrom($sponsor, $sponsorAttendance)
             && $this->hasAllowanceLeft($sponsor, $sponsorAttendance);
     }
@@ -83,6 +85,7 @@ class GuestRegistrationService
                     $sponsorAttendance->refresh();
 
                     abort_unless($sponsorAttendance->checked_in_at, 403);
+                    abort_unless($sponsor->hasVisitsToSponsorGuests($sponsorAttendance), 403);
 
                     if (! $this->hasAllowanceLeft($sponsor, $sponsorAttendance)) {
                         throw new GuestRefused(__('Guest limit reached — :max per member per night. No guest was registered.', ['max' => MembershipSetting::current()->max_guests_per_night]));
