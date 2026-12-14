@@ -132,6 +132,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Fixed
 
+- Filament's published `public/` assets now match the locked Filament 5.12.5 (the Dependabot bump in #326 left them at 5.12.4,
+  so `php artisan filament:assets` on deploy left a dirty tree). The Inter font files from older
+  versions are removed: the panel preloads the first `*-latin-wght-normal-*.woff2` it finds, which was
+  a stale one.
+
 - Filament's published `public/` assets now match the locked Filament 5.12.4. The bump left them at
   5.12.0, so `composer install` on a deployed box rewrote them and the next `deploy.ps1` refused to run
   on a dirty working tree.
