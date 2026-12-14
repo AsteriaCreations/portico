@@ -97,8 +97,8 @@ class MyAccount extends Page
                     ->live(onBlur: true)
                     ->dehydrated(fn ($state): bool => filled($state))
                     ->helperText(fn (): string => auth()->user()->desk_pin !== null
-                        ? __("Set. Type a new one to change it. A Manager types this at the Check-In Desk to approve a comp someone else can't give alone; never share it.")
-                        : __("4 to 6 digits. A Manager types this at the Check-In Desk to approve a comp someone else can't give alone; never share it."))
+                        ? __("Set. Type a new one to change it. A Manager types this at the Check-In Desk to approve a comp or a Desk Undo that someone else can't do alone; never share it.")
+                        : __("4 to 6 digits. A Manager types this at the Check-In Desk to approve a comp or a Desk Undo that someone else can't do alone; never share it."))
                     ->visible(fn (): bool => self::mayApprove()),
                 TextInput::make('desk_pin_confirmation')
                     ->label('Confirm desk PIN')
