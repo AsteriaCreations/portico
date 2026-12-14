@@ -197,6 +197,7 @@ test('a Manager sets a hashed desk PIN on My account with their current password
 
     Livewire::test(MyAccount::class)
         ->assertFormFieldVisible('desk_pin')
+        ->assertSee('approve a comp or a Desk Undo', escape: false)
         ->fillForm(['desk_pin' => '12a'])
         ->callAction('save')
         ->assertHasFormErrors(['desk_pin']);

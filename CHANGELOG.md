@@ -149,6 +149,9 @@ releases below could carry small breaking changes in a minor release.
 
 ### Fixed
 
+- **My account's desk PIN hint now mentions Desk Undo.** The hint under *Desk approval PIN* said it
+  approved only comps; since per-person Desk Undo access it approves those undos too.
+
 - **Five wrong Manager PINs now really lock approvals.** The desk checked the PIN inside the check-in's
   database transaction, so with the database cache store (the default) a refused check-in's rollback
   also erased the wrong try, and the lockout never engaged. The PIN is now checked before the
