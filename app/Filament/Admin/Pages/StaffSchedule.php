@@ -41,7 +41,7 @@ class StaffSchedule extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendar;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Staff';
+    protected static string|UnitEnum|null $navigationGroup = 'Staff admin';
 
     protected static ?int $navigationSort = 4;
 

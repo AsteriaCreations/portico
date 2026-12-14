@@ -46,7 +46,7 @@ class MyTasks extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCheckCircle;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Staff';
+    protected static string|UnitEnum|null $navigationGroup = 'My work';
 
     protected static ?int $navigationSort = 2;
 

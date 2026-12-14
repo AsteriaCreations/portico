@@ -36,7 +36,7 @@ class RoleTaskResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedListBullet;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Staff';
+    protected static string|UnitEnum|null $navigationGroup = 'Staff admin';
 
     protected static ?int $navigationSort = 7;
 

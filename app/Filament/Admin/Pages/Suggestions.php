@@ -40,7 +40,7 @@ class Suggestions extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLightBulb;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Staff';
+    protected static string|UnitEnum|null $navigationGroup = 'My work';
 
     protected static ?int $navigationSort = 20;
 
