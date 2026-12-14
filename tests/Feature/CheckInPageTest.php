@@ -3069,6 +3069,27 @@ test('guests registered on an earlier visit do not count toward tonight\'s guest
         ->assertDontSee('Guest limit reached');
 });
 
+test('a member short of the visit minimum sees a note instead of Register a guest', function () {
+    MembershipSetting::current()->update(['min_visits_before_guests' => 2]);
+    $member = returningMember($this->irregular);
+    $event = Event::factory()->create(['event_date' => now()->toDateString(), 'entry_fee' => 20]);
+
+    // returningMember() has one visit last year; tonight's doesn't count.
+    Livewire::test(CheckIn::class)
+        ->fillForm(['event_id' => $event->id, 'member_id' => $member->id])
+        ->callAction('checkIn', data: ['payment_method' => 'comp', 'checked_in_at' => now()->subMinute()])
+        ->assertHasNoActionErrors()
+        ->assertActionHidden('registerGuest')
+        ->assertSee('Cannot bring a guest yet — needs 2 visits before tonight (has 1).');
+
+    MembershipSetting::current()->update(['min_visits_before_guests' => 1]);
+
+    Livewire::test(CheckIn::class)
+        ->fillForm(['event_id' => $event->id, 'member_id' => $member->id])
+        ->assertActionVisible('registerGuest')
+        ->assertDontSee('Cannot bring a guest yet');
+});
+
 test('member search matches on username before falling back to name', function () {
     // Name search is off by default — enable it so the fallback tier has something to do.
     MembershipSetting::current()->update(['member_search_fields' => ['username', 'name']]);
