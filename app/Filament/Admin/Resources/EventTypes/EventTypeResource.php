@@ -8,6 +8,7 @@ use App\Filament\Admin\Resources\EventTypes\Pages\ListEventTypes;
 use App\Filament\Admin\Resources\EventTypes\RelationManagers\InstructorPayRatesRelationManager;
 use App\Filament\Admin\Resources\EventTypes\Schemas\EventTypeForm;
 use App\Filament\Admin\Resources\EventTypes\Tables\EventTypesTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\EventType;
 use BackedEnum;
@@ -19,6 +20,7 @@ use UnitEnum;
 
 class EventTypeResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = EventType::class;
@@ -27,7 +29,7 @@ class EventTypeResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Members & Events';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 14;
 
     protected static ?string $recordTitleAttribute = 'name';
 

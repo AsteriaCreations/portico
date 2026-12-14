@@ -37,7 +37,7 @@ test('a manager can create a comp reason', function () {
 test('a door volunteer has no access to the comp reasons resource', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
 
-    $this->get('/admin/comp-reasons')->assertForbidden();
+    $this->get('/admin/club-setup/comp-reasons')->assertForbidden();
 });
 
 test('an admin can mark a comp reason door-allowed', function () {

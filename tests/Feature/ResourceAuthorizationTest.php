@@ -17,8 +17,8 @@ test('door is forbidden from members, subscriptions, plans, and event types', fu
 
     $this->actingAs($door)->get('/admin/members')->assertForbidden();
     $this->actingAs($door)->get('/admin/subscriptions')->assertForbidden();
-    $this->actingAs($door)->get('/admin/plans')->assertForbidden();
-    $this->actingAs($door)->get('/admin/event-types')->assertForbidden();
+    $this->actingAs($door)->get('/admin/club-setup/plans')->assertForbidden();
+    $this->actingAs($door)->get('/admin/club-setup/event-types')->assertForbidden();
 });
 
 test('manager can access members, subscriptions, plans, and event types', function () {
@@ -26,8 +26,8 @@ test('manager can access members, subscriptions, plans, and event types', functi
 
     $this->actingAs($manager)->get('/admin/members')->assertSuccessful();
     $this->actingAs($manager)->get('/admin/subscriptions')->assertSuccessful();
-    $this->actingAs($manager)->get('/admin/plans')->assertSuccessful();
-    $this->actingAs($manager)->get('/admin/event-types')->assertSuccessful();
+    $this->actingAs($manager)->get('/admin/club-setup/plans')->assertSuccessful();
+    $this->actingAs($manager)->get('/admin/club-setup/event-types')->assertSuccessful();
 });
 
 test('door is forbidden from the events index', function () {

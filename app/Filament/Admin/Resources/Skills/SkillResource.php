@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\Skills\Pages\EditSkill;
 use App\Filament\Admin\Resources\Skills\Pages\ListSkills;
 use App\Filament\Admin\Resources\Skills\Schemas\SkillForm;
 use App\Filament\Admin\Resources\Skills\Tables\SkillsTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\Skill;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class SkillResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = Skill::class;
@@ -26,7 +28,7 @@ class SkillResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Members & Events';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 13;
 
     protected static ?string $recordTitleAttribute = 'name';
 

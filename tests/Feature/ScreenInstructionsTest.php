@@ -42,7 +42,7 @@ test('resource and page screens each show their instructions panel exactly once'
     ['/admin/feature-flags', 'How to use Feature Flags'],
     ['/admin/membership-settings', 'How to use Membership Settings'],
     ['/admin/role-labels', 'How to use Role Labels'],
-    ['/admin/paperwork-types', 'How to use Paperwork Types'],
+    ['/admin/club-setup/paperwork-types', 'How to use Paperwork Types'],
 ]);
 
 // Guard: a new resource that isn't added to AdminPanelProvider's instructions

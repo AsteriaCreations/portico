@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\PaymentMethods\Pages\EditPaymentMethod;
 use App\Filament\Admin\Resources\PaymentMethods\Pages\ListPaymentMethods;
 use App\Filament\Admin\Resources\PaymentMethods\Schemas\PaymentMethodForm;
 use App\Filament\Admin\Resources\PaymentMethods\Tables\PaymentMethodsTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\PaymentMethod;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class PaymentMethodResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = PaymentMethod::class;

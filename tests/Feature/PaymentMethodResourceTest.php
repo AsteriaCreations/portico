@@ -60,7 +60,7 @@ test('a manager can set a transaction fee on a payment method', function () {
 test('a door volunteer has no access to the payment methods resource', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
 
-    $this->get('/admin/payment-methods')->assertForbidden();
+    $this->get('/admin/club-setup/payment-methods')->assertForbidden();
 });
 
 test('a payment method label is editable but code is immutable after creation', function () {

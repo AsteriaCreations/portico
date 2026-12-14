@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\PaperworkTypes\Pages\EditPaperworkType;
 use App\Filament\Admin\Resources\PaperworkTypes\Pages\ListPaperworkTypes;
 use App\Filament\Admin\Resources\PaperworkTypes\Schemas\PaperworkTypeForm;
 use App\Filament\Admin\Resources\PaperworkTypes\Tables\PaperworkTypesTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\PaperworkType;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class PaperworkTypeResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = PaperworkType::class;
@@ -26,7 +28,7 @@ class PaperworkTypeResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Members & Events';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 12;
 
     protected static ?string $recordTitleAttribute = 'name';
 

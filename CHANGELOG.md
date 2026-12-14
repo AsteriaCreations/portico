@@ -123,6 +123,12 @@ releases below could carry small breaking changes in a minor release.
   Staffing, Staff schedule, Shifts worked, Shift roles, Task lists, Task proposals and Task areas.
   Who can open each page is unchanged. A browser that already remembers which groups it collapsed
   shows Staff admin open until it is collapsed once.
+- The 13 setup catalogs (Subscription Plans, Payment Methods, Add-Ons, Comp Reasons, Door
+  Discounts, Registers, Rooms, Categories, Paperwork Types, Skills, Event Types, Event Timeline
+  Categories, Showrunner Payout Tiers) leave the left rail for a single **Club setup** entry under
+  System. Its side menu keeps them grouped as Desk & Money and Members & Events. Their addresses
+  move under `/admin/club-setup/` (for example `/admin/club-setup/plans`), and the old addresses
+  redirect there. Who can open each catalog is unchanged.
 
 ### Fixed
 

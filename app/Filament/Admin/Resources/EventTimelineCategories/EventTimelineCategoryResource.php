@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\EventTimelineCategories\Pages\EditEventTimeline
 use App\Filament\Admin\Resources\EventTimelineCategories\Pages\ListEventTimelineCategories;
 use App\Filament\Admin\Resources\EventTimelineCategories\Schemas\EventTimelineCategoryForm;
 use App\Filament\Admin\Resources\EventTimelineCategories\Tables\EventTimelineCategoriesTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\EventTimelineCategory;
 use BackedEnum;
@@ -22,6 +23,7 @@ use UnitEnum;
  */
 class EventTimelineCategoryResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = EventTimelineCategory::class;
@@ -32,7 +34,7 @@ class EventTimelineCategoryResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Members & Events';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 15;
 
     protected static ?string $recordTitleAttribute = 'name';
 

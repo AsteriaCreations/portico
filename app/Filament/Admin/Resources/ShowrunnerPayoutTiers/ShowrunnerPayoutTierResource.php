@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\ShowrunnerPayoutTiers\Pages\EditShowrunnerPayou
 use App\Filament\Admin\Resources\ShowrunnerPayoutTiers\Pages\ListShowrunnerPayoutTiers;
 use App\Filament\Admin\Resources\ShowrunnerPayoutTiers\Schemas\ShowrunnerPayoutTierForm;
 use App\Filament\Admin\Resources\ShowrunnerPayoutTiers\Tables\ShowrunnerPayoutTiersTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\ShowrunnerPayoutTier;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class ShowrunnerPayoutTierResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = ShowrunnerPayoutTier::class;
@@ -26,7 +28,7 @@ class ShowrunnerPayoutTierResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Members & Events';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 15;
 
     protected static ?string $navigationLabel = 'Showrunner Payout Tiers';
 

@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\Registers\Pages\EditRegister;
 use App\Filament\Admin\Resources\Registers\Pages\ListRegisters;
 use App\Filament\Admin\Resources\Registers\Schemas\RegisterForm;
 use App\Filament\Admin\Resources\Registers\Tables\RegistersTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\Register;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class RegisterResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = Register::class;

@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\Plans\Pages\EditPlan;
 use App\Filament\Admin\Resources\Plans\Pages\ListPlans;
 use App\Filament\Admin\Resources\Plans\Schemas\PlanForm;
 use App\Filament\Admin\Resources\Plans\Tables\PlansTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\Plan;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class PlanResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = Plan::class;

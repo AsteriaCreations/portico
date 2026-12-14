@@ -37,7 +37,7 @@ test('a manager can create a skill', function () {
 test('a door volunteer has no access to the skills resource', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
 
-    $this->get('/admin/skills')->assertForbidden();
+    $this->get('/admin/club-setup/skills')->assertForbidden();
 });
 
 test('a manager can edit a skill', function () {

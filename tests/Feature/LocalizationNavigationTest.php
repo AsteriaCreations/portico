@@ -17,9 +17,12 @@ beforeEach(function () {
     File::makeDirectory($this->scratchLangPath);
     File::put($this->scratchLangPath.DIRECTORY_SEPARATOR.'es.json', json_encode([
         'Records' => 'Registros',
-        'Members & Events' => 'Miembros y eventos',
+        'System' => 'Sistema',
+        'Club setup' => 'Configuración del club',
+        'Desk & Money' => 'Caja y dinero',
         'members' => 'miembros',
         'Categories' => 'Categorías',
+        'categories' => 'categorías',
     ], JSON_UNESCAPED_UNICODE));
 
     app()->useLangPath($this->scratchLangPath);
@@ -41,15 +44,27 @@ test('the sidebar renders translated groups and item labels for the installation
     $this->get('/admin')
         ->assertSuccessful()
         ->assertSee('Registros')
-        ->assertSee('Miembros y eventos')
+        ->assertSee('Sistema')
+        ->assertSee('Configuración del club')
         ->assertSee('Miembros')
-        ->assertDontSee('Members &amp; Events');
+        ->assertDontSee('Club setup');
 });
 
 test('the sidebar stays English when no locale is set', function () {
     $this->get('/admin')
         ->assertSuccessful()
         ->assertSee('Records')
-        ->assertSee('Members &amp; Events', false)
+        ->assertSee('System')
+        ->assertSee('Club setup')
         ->assertDontSee('Registros');
+});
+
+test('the Club setup side menu translates its group names and catalog labels', function () {
+    MembershipSetting::current()->update(['locale' => 'es']);
+
+    $this->get('/admin/club-setup/categories')
+        ->assertSuccessful()
+        ->assertSee('Caja y dinero')
+        ->assertSee('Categorías')
+        ->assertDontSee('Desk &amp; Money', false);
 });

@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\Rooms\Pages\EditRoom;
 use App\Filament\Admin\Resources\Rooms\Pages\ListRooms;
 use App\Filament\Admin\Resources\Rooms\Schemas\RoomForm;
 use App\Filament\Admin\Resources\Rooms\Tables\RoomsTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\Room;
 use BackedEnum;
@@ -22,6 +23,7 @@ use UnitEnum;
  */
 class RoomResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = Room::class;

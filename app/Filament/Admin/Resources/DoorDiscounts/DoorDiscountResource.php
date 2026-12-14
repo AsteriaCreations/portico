@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\DoorDiscounts\Pages\EditDoorDiscount;
 use App\Filament\Admin\Resources\DoorDiscounts\Pages\ListDoorDiscounts;
 use App\Filament\Admin\Resources\DoorDiscounts\Schemas\DoorDiscountForm;
 use App\Filament\Admin\Resources\DoorDiscounts\Tables\DoorDiscountsTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\DoorDiscount;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class DoorDiscountResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = DoorDiscount::class;

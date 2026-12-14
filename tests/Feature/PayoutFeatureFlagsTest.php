@@ -16,18 +16,18 @@ test('the showrunner payout tiers resource is forbidden when showrunner_payouts_
     MembershipSetting::current()->update(['showrunner_payouts_enabled' => false]);
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Admin]));
 
-    $this->get('/admin/showrunner-payout-tiers')->assertForbidden();
+    $this->get('/admin/club-setup/showrunner-payout-tiers')->assertForbidden();
 });
 
 test('the showrunner payout tiers resource is reachable again once showrunner_payouts_enabled is restored', function () {
     MembershipSetting::current()->update(['showrunner_payouts_enabled' => false]);
     $manager = User::factory()->create(['active' => true, 'role' => Role::Manager]);
     $this->actingAs($manager);
-    $this->get('/admin/showrunner-payout-tiers')->assertForbidden();
+    $this->get('/admin/club-setup/showrunner-payout-tiers')->assertForbidden();
 
     MembershipSetting::current()->update(['showrunner_payouts_enabled' => true]);
 
-    $this->get('/admin/showrunner-payout-tiers')->assertSuccessful();
+    $this->get('/admin/club-setup/showrunner-payout-tiers')->assertSuccessful();
 });
 
 test('the instructor pay rates tab is hidden once instructor_payouts_enabled is off, restored once re-enabled', function () {

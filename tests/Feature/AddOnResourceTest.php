@@ -86,5 +86,5 @@ test('is_overnight defaults to false when omitted', function () {
 test('a door volunteer has no access to the add-ons resource', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
 
-    $this->get('/admin/add-ons')->assertForbidden();
+    $this->get('/admin/club-setup/add-ons')->assertForbidden();
 });

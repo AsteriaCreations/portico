@@ -10,6 +10,13 @@ use Illuminate\Support\Facades\Route;
 // there (to the sign-in page if they aren't signed in).
 Route::redirect('/', '/admin');
 
+// The setup catalogs moved under Club setup (ClubSetupCluster), so an old
+// bookmark or printed instruction such as /admin/plans still lands on the
+// same screen. Constrained to those slugs only, never a live panel path.
+Route::get('/admin/{catalog}/{rest?}', fn (string $catalog, ?string $rest = null) => redirect('/admin/club-setup/'.$catalog.($rest === null ? '' : '/'.$rest)))
+    ->where('catalog', 'plans|payment-methods|add-ons|comp-reasons|door-discounts|registers|rooms|categories|paperwork-types|skills|event-types|event-timeline-categories|showrunner-payout-tiers')
+    ->where('rest', '.*');
+
 // Printable desk-reference cards (Check-In / Active Patrons / Record
 // Departures) -- a standalone document with its own print layout, so it's
 // served raw rather than wrapped in Filament's panel chrome. Linked from
