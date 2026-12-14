@@ -578,6 +578,8 @@ Overrides whatever `price()` computed for an entry that still owes something —
 
 **Door-allowed reasons.** An Admin+ can mark a comp reason `door_allowed` (e.g. "Brought donation items" for a donation-drive night). Door staff then see the comp checkbox at the desk, offered *only* those active reasons, and can comp with them without a Manager present. The gate takes the chosen reason (`Gate::allows('grant-event-comp', [$reason])`): Manager+ passes with any reason; Door passes only with an active, door-allowed one, so a forged payload naming any other reason, or none, is still ignored. Below Door never passes. Only Admin+ can change `door_allowed` (`manage-door-comp-reasons` gate, enforced on every save path by `CompReasonObserver`); it defaults off, so upgrading never widens who can comp.
 
+**Per-person comp access.** An Admin+ can widen comps for one Door login at a time on the Users page (`users.desk_comp_access`, `App\Enums\DeskCompAccess`): **Door-allowed reasons only** (the default for every login, existing ones included), **Any reason, with a Manager's PIN**, or **Any reason**. Door-allowed reasons stay open to every Door login whatever this says, and Manager+ always comps with any reason (`User::canCompWith()`). Under *with a Manager's PIN*, picking any other reason shows *Approving Manager* and *Manager PIN* at the desk: an active Manager+ picks their name and types the 4–6 digit desk PIN they set on **My account** (hashed in `users.desk_pin`, set only with their current password). `CheckInService` checks it through `DeskApprovalService` before the comp gate, which then takes the approver as a third argument (`Gate::allows('grant-event-comp', [$reason, $approver])`). A wrong or missing PIN refuses the whole check-in, so nothing is saved or charged, rather than quietly charging in full; five wrong PINs lock that Manager's approvals for 15 minutes (rate limiter `desk-pin:{id}`). The visit records the approver in `attendance.comp_approved_by`, shown as *Comp approved by* on the event's Attendance tab.
+
 ---
 
 ## Door discounts (a fixed amount off one visit's entry)
@@ -810,8 +812,9 @@ These are `App\Enums\Role`'s case names — the actual permission tier, gates, a
 | Show or print a member's **kiosk QR code** (from the Check-In Desk or the member's page; only once the club turns on "Kiosk check-in" at Feature Flags, off by default). Replacing a code, so a lost card stops working, is Manager+ from the member's page | ✓ | ✓ | ✓ | ✓ |
 | Browse the full voucher ledger (resource) | | ✓ | ✓ | ✓ |
 | Edit fees/credits (`plans`), manage `event_types`, `comp_reasons`, `categories`, `payment_methods`, run reports | | ✓ | ✓ | ✓ |
-| Waive one visit's entry fee (per-event comp), e.g. a House Sub; Door only with a reason an Admin marked door-allowed | (✓) | ✓ | ✓ | ✓ |
+| Waive one visit's entry fee (per-event comp), e.g. a House Sub; Door only with a reason an Admin marked door-allowed, or as their login's comp access allows | (✓) | ✓ | ✓ | ✓ |
 | Choose which comp reasons Door may use (`door_allowed`) | | | ✓ | ✓ |
+| Let one Door login comp with any reason, with or without a Manager's desk PIN (Users page) | | | ✓ | ✓ |
 | Convert tonight's paid entry into a subscription (audited payment correction; collect or refund the difference) | | ✓ | ✓ | ✓ |
 | Remove a paid visit while its register shift is open (reason required, logged, Owner notified) | | ✓ | ✓ | ✓ |
 | Remove a paid visit after its register shift has closed | | | | ✓ |

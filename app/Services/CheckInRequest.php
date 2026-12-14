@@ -25,6 +25,10 @@ final readonly class CheckInRequest
         public array $addOnIds = [],
         public bool $compEntry = false,
         public int|string|null $compReasonId = null,
+        // Under "Any reason, with a Manager's PIN": who approves, and their desk
+        // PIN, checked by DeskApprovalService. Ignored when no approval is needed.
+        public int|string|null $compApproverId = null,
+        public ?string $compApprovalPin = null,
         public bool $applyVoucher = false,
         public int|string|null $voucherPayerId = null,
         public int $voucherAmountCents = 0,

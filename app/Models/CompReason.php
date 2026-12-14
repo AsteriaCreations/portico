@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeskCompAccess;
 use App\Enums\Role;
 use Database\Factories\CompReasonFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -32,9 +33,11 @@ class CompReason extends Model
 
     /**
      * The active reasons this user may comp an entry with at the desk:
-     * every one for Manager+, only the door-allowed ones for Door, none
-     * below Door. The grant-event-comp gate is the authority; this only
-     * builds the picker's options and decides whether to offer it at all.
+     * every one for Manager+ and for a Door login whose desk_comp_access
+     * opens any reason (with or without a Manager's PIN), only the
+     * door-allowed ones for other Door logins, none below Door. The
+     * grant-event-comp gate is the authority; this only builds the picker's
+     * options and decides whether to offer it at all.
      *
      * @param  Builder<self>  $query
      */
@@ -44,6 +47,10 @@ class CompReason extends Model
         $query->where('active', true);
 
         if ($user->role->atLeast(Role::Manager)) {
+            return;
+        }
+
+        if ($user->role->atLeast(Role::Door) && $user->desk_comp_access !== DeskCompAccess::DoorAllowedOnly) {
             return;
         }
 

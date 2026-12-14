@@ -28,6 +28,7 @@ use App\Models\PaymentMethod;
 use App\Models\Plan;
 use App\Models\Register;
 use App\Models\RegisterShift;
+use App\Models\User;
 use App\Models\Voucher;
 use App\Notifications\LastCheckInNotification;
 use App\Services\AdmissionDecision;
@@ -447,6 +448,19 @@ class CheckIn extends Page implements HasTable
         return filled($id) ? CompReason::find($id) : null;
     }
 
+    /**
+     * Whether the comp being set up uses a reason this login may use only
+     * with a Manager's desk PIN (User::needsApprovalToCompWith()).
+     */
+    private function compNeedsApproval(Get $get): bool
+    {
+        $reasonId = $get('comp_reason_id');
+
+        return (bool) $get('comp_entry')
+            && filled($reasonId)
+            && auth()->user()->needsApprovalToCompWith(CompReason::find($reasonId));
+    }
+
     public function getSelectedEvent(): ?Event
     {
         $id = $this->data['event_id'] ?? null;
@@ -590,7 +604,10 @@ class CheckIn extends Page implements HasTable
             band: $this->getSelectedPriceBand(),
         );
 
-        if (($this->pricingData['comp_entry'] ?? false) && Gate::allows('grant-event-comp', [$this->getSelectedCompReason()])) {
+        // A comp awaiting a Manager's PIN shows in Due as it will be charged:
+        // CheckInService refuses the whole check-in if the PIN doesn't match.
+        $compReason = $this->getSelectedCompReason();
+        if (($this->pricingData['comp_entry'] ?? false) && (Gate::allows('grant-event-comp', [$compReason]) || auth()->user()->needsApprovalToCompWith($compReason))) {
             $breakdown = app(PricingService::class)->applyEventComp($breakdown);
         }
 
@@ -902,6 +919,24 @@ class CheckIn extends Page implements HasTable
                     ->live()
                     ->required(fn (Get $get): bool => (bool) $get('comp_entry'))
                     ->visible(fn (Get $get): bool => $canPreviewPricing && $canGrantComp && (bool) $get('comp_entry')),
+                // "Any reason, with a Manager's PIN" (Users page): a reason this
+                // login can't use alone asks for a Manager on the spot.
+                // CheckInService re-checks the PIN (DeskApprovalService).
+                Select::make('comp_approver_id')
+                    ->label(__('Approving Manager'))
+                    ->options(fn (): array => User::query()->deskApprovers()->orderBy('name')->pluck('name', 'id')->all())
+                    ->helperText(fn (): ?string => User::query()->deskApprovers()->exists()
+                        ? __('This reason needs a Manager. Ask one to pick their name and type their desk PIN.')
+                        : __('This reason needs a Manager, and no Manager has set a desk PIN yet (My account).'))
+                    ->required(fn (Get $get): bool => $this->compNeedsApproval($get))
+                    ->visible(fn (Get $get): bool => $canPreviewPricing && $this->compNeedsApproval($get)),
+                TextInput::make('comp_approval_pin')
+                    ->label(__('Manager PIN'))
+                    ->password()
+                    ->autocomplete('off')
+                    ->extraInputAttributes(['inputmode' => 'numeric'])
+                    ->required(fn (Get $get): bool => $this->compNeedsApproval($get))
+                    ->visible(fn (Get $get): bool => $canPreviewPricing && $this->compNeedsApproval($get)),
                 Select::make('door_discount_id')
                     ->label(__('Discount'))
                     ->placeholder(__('None'))
@@ -1397,6 +1432,9 @@ class CheckIn extends Page implements HasTable
                         $openShift,
                     );
                 } catch (CheckInRefused $refused) {
+                    // Never left sitting in the form for the next try.
+                    $this->pricingData['comp_approval_pin'] = null;
+
                     Notification::make()
                         ->title($refused->title)
                         ->body($refused->body)
@@ -1530,6 +1568,8 @@ class CheckIn extends Page implements HasTable
             addOnIds: static::normalizeAddOnIds($pricingData['add_on_ids'] ?? null),
             compEntry: (bool) ($pricingData['comp_entry'] ?? false),
             compReasonId: $pricingData['comp_reason_id'] ?? null,
+            compApproverId: $pricingData['comp_approver_id'] ?? null,
+            compApprovalPin: $pricingData['comp_approval_pin'] ?? null,
             applyVoucher: (bool) ($pricingData['apply_voucher'] ?? false),
             voucherPayerId: $pricingData['voucher_payer_id'] ?? null,
             voucherAmountCents: Cents::of($pricingData['voucher_amount'] ?? 0),

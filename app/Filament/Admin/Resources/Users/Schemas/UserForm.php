@@ -2,12 +2,14 @@
 
 namespace App\Filament\Admin\Resources\Users\Schemas;
 
+use App\Enums\DeskCompAccess;
 use App\Enums\Role;
 use App\Models\Member;
 use App\Models\User;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -60,7 +62,17 @@ class UserForm
                         ->mapWithKeys(fn (Role $role) => [$role->value => $role->displayLabel()])
                         ->all())
                     ->default(Role::Door)
+                    ->live()
                     ->required(),
+                // Only Door picks this: below it nobody comps, and Manager+
+                // always may (User::canCompWith()).
+                Select::make('desk_comp_access')
+                    ->label('Comp entry at the desk')
+                    ->options(DeskCompAccess::class)
+                    ->default(DeskCompAccess::DoorAllowedOnly)
+                    ->required()
+                    ->helperText(__("Which comp reasons this person may use at the Check-In Desk. Door-allowed reasons (Comp Reasons) are open to every Door login. With a Manager's PIN, any other reason needs a Manager to type their desk PIN on the spot; the visit records who approved."))
+                    ->visible(fn (Get $get): bool => $get('role') === Role::Door->value || $get('role') === Role::Door),
                 Select::make('member_id')
                     ->label('Linked member')
                     ->relationship('member', 'username')

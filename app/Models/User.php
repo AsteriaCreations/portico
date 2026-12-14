@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\DeskCompAccess;
 use App\Enums\Role;
 use App\Support\TemporaryPassword;
 use Database\Factories\UserFactory;
@@ -19,8 +20,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'email', 'contact_email', 'email_opt_in', 'colorblind_palette', 'password', 'role', 'active', 'member_id', 'default_register_id', 'must_change_password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'contact_email', 'email_opt_in', 'colorblind_palette', 'password', 'role', 'desk_comp_access', 'active', 'member_id', 'default_register_id', 'must_change_password'])]
+#[Hidden(['password', 'desk_pin', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
@@ -34,6 +35,7 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $attributes = [
         'email_opt_in' => true,
+        'desk_comp_access' => 'door_allowed_only',
     ];
 
     public function canAccessPanel(Panel $panel): bool
@@ -52,6 +54,8 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
+            'desk_comp_access' => DeskCompAccess::class,
+            'desk_pin' => 'hashed',
             'active' => 'boolean',
             'must_change_password' => 'boolean',
             'email_opt_in' => 'boolean',
@@ -122,6 +126,59 @@ class User extends Authenticatable implements FilamentUser
     public function writtenBehaviorNotes(): HasMany
     {
         return $this->hasMany(AttendanceBehaviorNote::class, 'created_by');
+    }
+
+    /**
+     * Whether this login may comp an entry with $reason at the desk on its
+     * own: Manager+ with any reason, Door with an active door-allowed reason
+     * or, under "Any reason" (desk_comp_access), any active one. The
+     * grant-event-comp gate builds on this.
+     */
+    public function canCompWith(?CompReason $reason): bool
+    {
+        if ($this->role->atLeast(Role::Manager)) {
+            return true;
+        }
+
+        return $this->role->atLeast(Role::Door)
+            && $reason !== null
+            && $reason->active
+            && ($reason->door_allowed || $this->desk_comp_access === DeskCompAccess::AnyReason);
+    }
+
+    /**
+     * Whether $reason is one this login may use only with a Manager's desk
+     * PIN ("Any reason, with a Manager's PIN"): an active reason it couldn't
+     * use on its own.
+     */
+    public function needsApprovalToCompWith(?CompReason $reason): bool
+    {
+        return $this->role->atLeast(Role::Door)
+            && $this->desk_comp_access === DeskCompAccess::AnyReasonWithApproval
+            && $reason !== null
+            && $reason->active
+            && ! $this->canCompWith($reason);
+    }
+
+    /**
+     * Whether this login can approve another's comp at the desk: an active
+     * Manager+ who has set a desk PIN on My account.
+     */
+    public function canApproveDeskComps(): bool
+    {
+        return $this->active && $this->role->atLeast(Role::Manager) && $this->desk_pin !== null;
+    }
+
+    /**
+     * Active Manager+ logins with a desk PIN, for the desk's approver picker.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDeskApprovers(Builder $query): void
+    {
+        $query->where('active', true)
+            ->whereIn('role', collect(Role::cases())->filter(fn (Role $role): bool => $role->atLeast(Role::Manager))->map->value->all())
+            ->whereNotNull('desk_pin');
     }
 
     /**

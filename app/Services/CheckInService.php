@@ -212,11 +212,20 @@ class CheckInService
 
             // The gate needs the reason itself: Door may comp only with a
             // door-allowed one, so a forged id for any other is ignored.
+            // A login that may use this reason only with a Manager's PIN gets
+            // the whole check-in refused on a wrong or missing PIN, rather
+            // than silently charged in full for a comp the patron was told
+            // they'd get.
             $compReasonId = null;
+            $compApprovedBy = null;
             $compReason = $request->compEntry && $request->compReasonId ? CompReason::find($request->compReasonId) : null;
-            if ($request->compEntry && Gate::forUser($staff)->allows('grant-event-comp', [$compReason])) {
+            $compApprover = $request->compEntry && $staff->needsApprovalToCompWith($compReason)
+                ? app(DeskApprovalService::class)->approve($request->compApproverId, $request->compApprovalPin)
+                : null;
+            if ($request->compEntry && Gate::forUser($staff)->allows('grant-event-comp', [$compReason, $compApprover])) {
                 $breakdown = app(PricingService::class)->applyEventComp($breakdown);
                 $compReasonId = $compReason?->id;
+                $compApprovedBy = $compApprover?->id;
             }
 
             // A door discount (e.g. a food donation), re-read here: a forged
@@ -328,6 +337,7 @@ class CheckInService
                 'on_behalf_note' => $request->onBehalfNote,
                 'notes' => $request->notes,
                 'comp_reason_id' => $compReasonId,
+                'comp_approved_by' => $compApprovedBy,
                 ...$breakdown->toAttendanceAttributes(),
                 // Overrides the breakdown's own amount_paid so
                 // add-ons and the transaction fee land in the

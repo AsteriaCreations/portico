@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'member_id', 'event_id', 'checked_in_by', 'checked_in_at', 'departed_at',
-    'entry_fee', 'price_band_id', 'price_band_name', 'entry_coverage', 'entry_covered_by', 'comp_reason_id',
+    'entry_fee', 'price_band_id', 'price_band_name', 'entry_coverage', 'entry_covered_by', 'comp_reason_id', 'comp_approved_by',
     'voucher_coverage',
     'amount_paid', 'payment_method', 'register_shift_id', 'prepaid_ahead', 'on_behalf_note', 'notes', 'visit_note',
 ])]
@@ -59,6 +59,15 @@ class Attendance extends Model
     public function compReason(): BelongsTo
     {
         return $this->belongsTo(CompReason::class);
+    }
+
+    /**
+     * The Manager whose desk PIN approved this visit's comp, when the login
+     * that checked it in needed one (App\Services\DeskApprovalService).
+     */
+    public function compApprovedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'comp_approved_by');
     }
 
     /**

@@ -137,6 +137,7 @@ table.**
 | `amount_paid` | **Money actually taken for the visit**, see below. |
 | `payment_method` | → `payment_methods.code` (a string, not an id). NULL when nothing was owed. |
 | `comp_reason_id` | Set = on the event's **Comp List**; NULL with `checked_in_at` NULL = **Prepay List**. |
+| `comp_approved_by` | → `users`: the Manager whose desk PIN approved this visit's comp, when the login that checked it in needed one. NULL for every other visit. |
 | `prepaid_ahead` | Paid at the desk on an earlier night than the event. |
 | `register_shift_id` | Cash drawer session that took the money. |
 | `checked_in_by` | → `users` (staff). |

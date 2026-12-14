@@ -16,7 +16,7 @@ CHECK-IN DESK
 - Subscription payment collection at check-in (eligibility-gated)
 - Standalone subscription purchase (independent of event check-in)
 - Voucher redemption (account credit, cross-member; one check-in can spend the attendee's own credit first and then another member's)
-- Per-event comp (Manager+ waives one visit's entry fee; Door too, with a reason an Admin marked door-allowed)
+- Per-event comp (Manager+ waives one visit's entry fee; Door too, with a reason an Admin marked door-allowed, or per login on the Users page: any reason, optionally only with a Manager's desk PIN, the approver recorded on the visit)
 - Door discounts (Door+ takes a fixed amount off one visit's entry, e.g. $5 for a food donation; Manager+ keeps the list)
 - Event Add-Ons (room rental, sleepover — priced extras)
 - Pool day pass (single-visit pool coverage); the desk form starts on the event picked on the page
