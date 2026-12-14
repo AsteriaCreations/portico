@@ -69,6 +69,7 @@ class MembershipSettings extends Page
             'guests_allowed_during_probation',
             'private_rental_guests_allowed',
             'max_guests_per_night',
+            'min_visits_before_guests',
             'guest_followup_moves_category',
             'guest_followup_category_id',
             'venue_capacity',
@@ -299,6 +300,13 @@ class MembershipSettings extends Page
                             ->integer()
                             ->minValue(1)
                             ->maxValue(50),
+                        TextInput::make('min_visits_before_guests')
+                            ->label('Visits needed before bringing a guest')
+                            ->helperText(__('How many earlier visits a member needs before they can register a guest at the Check-In Desk. Tonight\'s visit doesn\'t count, so 2 means from their third visit on. Visits from before these records count. Leave blank for no minimum.'))
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(100),
                         Toggle::make('guest_followup_moves_category')
                             ->label('Move a guest on when their follow-up is sent')
                             ->helperText(__('When a guest is marked "follow-up sent" on the Members list, moves them out of Guest into the category below. Off, they stay a Guest and only the follow-up is recorded. On by default.'))
