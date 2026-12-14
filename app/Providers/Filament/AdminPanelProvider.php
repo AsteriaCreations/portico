@@ -86,8 +86,10 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\Filament\Admin\Pages')
             // Explicit order for the left rail. Dashboard, the Check-In Desk,
             // and Analytics stay ungrouped and render above all of these.
-            // The three catalog/config groups are collapsed by default so the
-            // rail isn't a wall of text -- the two operational groups are not.
+            // The admin and catalog/config groups are collapsed by default so
+            // the rail isn't a wall of text -- the operational groups and each
+            // staff member's own pages (My work) are not. Collapsing is
+            // remembered per browser.
             //
             // Keyed by the English name each Resource/Page still gives as its
             // `$navigationGroup`, with the label as a closure: the panel is built
@@ -95,8 +97,9 @@ class AdminPanelProvider extends PanelProvider
             // so a plain __() here would always resolve in the default locale.
             ->navigationGroups([
                 'Front of House' => NavigationGroup::make()->label(fn (): string => __('Front of House')),
-                'Staff' => NavigationGroup::make()->label(fn (): string => __('Staff')),
+                'My work' => NavigationGroup::make()->label(fn (): string => __('My work')),
                 'Records' => NavigationGroup::make()->label(fn (): string => __('Records')),
+                'Staff admin' => NavigationGroup::make()->label(fn (): string => __('Staff admin'))->collapsed(),
                 'Desk & Money' => NavigationGroup::make()->label(fn (): string => __('Desk & Money'))->collapsed(),
                 'Members & Events' => NavigationGroup::make()->label(fn (): string => __('Members & Events'))->collapsed(),
                 'System' => NavigationGroup::make()->label(fn (): string => __('System'))->collapsed(),

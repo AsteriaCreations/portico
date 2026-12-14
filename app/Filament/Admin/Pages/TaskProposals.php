@@ -43,7 +43,7 @@ class TaskProposals extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedLightBulb;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Staff';
+    protected static string|UnitEnum|null $navigationGroup = 'Staff admin';
 
     protected static ?int $navigationSort = 7;
 

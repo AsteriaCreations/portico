@@ -45,7 +45,7 @@ class MyAvailability extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
 
-    protected static string|UnitEnum|null $navigationGroup = 'Staff';
+    protected static string|UnitEnum|null $navigationGroup = 'My work';
 
     protected static ?int $navigationSort = 2;
 

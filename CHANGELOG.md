@@ -118,6 +118,11 @@ releases below could carry small breaking changes in a minor release.
   unchanged: a gate job under each name passes only when all of its shards do.
 - Managers can now issue and correct vouchers on the Vouchers page, and use its template, file check and
   bulk upload. These were Admin+ only. The ledger stays append-only.
+- The left rail's **Staff** group is split in two. **My work** (open) holds each person's own pages:
+  My shifts, My tasks, My availability and Suggestions. **Staff admin** (collapsed by default) holds
+  Staffing, Staff schedule, Shifts worked, Shift roles, Task lists, Task proposals and Task areas.
+  Who can open each page is unchanged. A browser that already remembers which groups it collapsed
+  shows Staff admin open until it is collapsed once.
 
 ### Fixed
 
