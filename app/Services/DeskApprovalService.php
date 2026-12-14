@@ -10,11 +10,17 @@ use Illuminate\Support\Facades\RateLimiter;
 /**
  * A Manager approving, on the desk's own screen, something the signed-in
  * login may do only with a Manager's say-so -- for now a comp under "Any
- * reason, with a Manager's PIN" (App\Enums\DeskCompAccess). The Manager picks
+ * reason, with a Manager's PIN" (App\Enums\DeskCompAccess), or a Desk Undo
+ * beyond a Door login's own reach under "With a Manager's PIN"
+ * (users.desk_undo_access). The Manager picks
  * their name and types the short desk PIN they set on My account; their
  * sign-in password is never typed at a shared screen. Five wrong PINs lock
  * that Manager's approvals for 15 minutes, so a PIN can't be guessed at the
  * desk.
+ *
+ * Call it before any DB transaction, never inside one: a wrong try is
+ * counted in the cache, a database table by default, and a refusal's
+ * rollback would erase the count.
  */
 class DeskApprovalService
 {
@@ -23,17 +29,20 @@ class DeskApprovalService
     private const LOCKOUT_SECONDS = 900;
 
     /**
-     * The approving Manager, once their PIN checks out.
+     * The approving Manager, once their PIN checks out. $notSaved ends each
+     * refusal's title, e.g. "check-in not saved".
      *
      * @throws CheckInRefused
      */
-    public function approve(int|string|null $approverId, ?string $pin): User
+    public function approve(int|string|null $approverId, ?string $pin, ?string $notSaved = null): User
     {
+        $notSaved ??= __('check-in not saved');
+
         $approver = filled($approverId) ? User::find($approverId) : null;
 
-        if (! $approver?->canApproveDeskComps()) {
+        if (! $approver?->canApproveAtDesk()) {
             throw new CheckInRefused(
-                __('Pick the approving Manager — check-in not saved.'),
+                __('Pick the approving Manager — :not_saved.', ['not_saved' => $notSaved]),
                 __('Only an active Manager or above who has set a desk PIN on My account can approve this. Nothing was recorded or charged.'),
             );
         }
@@ -42,7 +51,7 @@ class DeskApprovalService
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             throw new CheckInRefused(
-                __('Too many wrong PINs for :name — check-in not saved.', ['name' => $approver->name]),
+                __('Too many wrong PINs for :name — :not_saved.', ['name' => $approver->name, 'not_saved' => $notSaved]),
                 __('Try again in :minutes min, or ask another Manager to approve. Nothing was recorded or charged.', ['minutes' => (int) ceil(RateLimiter::availableIn($key) / 60)]),
             );
         }
@@ -51,8 +60,8 @@ class DeskApprovalService
             RateLimiter::hit($key, self::LOCKOUT_SECONDS);
 
             throw new CheckInRefused(
-                __('That PIN doesn’t match :name’s — check-in not saved.', ['name' => $approver->name]),
-                __('Nothing was recorded or charged. Check the PIN and try again, or untick Comp.'),
+                __('That PIN doesn’t match :name’s — :not_saved.', ['name' => $approver->name, 'not_saved' => $notSaved]),
+                __('Nothing was recorded or charged. Check the PIN and try again.'),
             );
         }
 

@@ -113,7 +113,7 @@ class AppServiceProvider extends ServiceProvider
         // none -- is still ignored. Callers pass the chosen reason:
         // Gate::allows('grant-event-comp', [$reason]).
         Gate::define('grant-event-comp', fn (User $user, ?CompReason $reason = null, ?User $approver = null): bool => $user->canCompWith($reason)
-            || ($user->needsApprovalToCompWith($reason) && $approver !== null && $approver->canApproveDeskComps()));
+            || ($user->needsApprovalToCompWith($reason) && $approver !== null && $approver->canApproveAtDesk()));
 
         // A fixed amount off entry at check-in (App\Models\DoorDiscount,
         // e.g. a food donation). Anyone who checks people in may apply one.
@@ -206,11 +206,13 @@ class AppServiceProvider extends ServiceProvider
             && MembershipSetting::current()->desk_refunds_enabled);
 
         // The Desk Undo screen: Door+ for their own last member, Manager+ for
-        // any member tonight, once the club turns on desk_undo_enabled. The
-        // rest of the rules are DeskUndoService.
+        // any member tonight, once the club turns on desk_undo_enabled. A
+        // Door login's users.desk_undo_access can give it the Manager reach,
+        // on its own or with a Manager's PIN (asked for by DeskUndoService
+        // when used). The rest of the rules are DeskUndoService.
         Gate::define('undo-desk-activity', fn (User $user): bool => $user->role->atLeast(Role::Door)
             && MembershipSetting::current()->desk_undo_enabled);
-        Gate::define('undo-desk-activity-any-member', fn (User $user): bool => $user->role->atLeast(Role::Manager)
+        Gate::define('undo-desk-activity-any-member', fn (User $user): bool => ($user->hasManagerUndoReach() || $user->mayUndoWithApproval())
             && MembershipSetting::current()->desk_undo_enabled);
 
         // Door+, no flag: fix the method on tonight's paid visit, amount

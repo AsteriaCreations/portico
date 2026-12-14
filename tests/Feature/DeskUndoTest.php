@@ -2,9 +2,11 @@
 
 use App\Enums\AddOnCoverageSource;
 use App\Enums\AddOnKind;
+use App\Enums\DeskPermission;
 use App\Enums\DeskUndoKind;
 use App\Enums\EntryCoverageSource;
 use App\Enums\Role;
+use App\Exceptions\CheckInRefused;
 use App\Filament\Admin\Pages\CheckIn;
 use App\Filament\Admin\Pages\UndoAtDesk;
 use App\Filament\Admin\Resources\PaymentCorrections\PaymentCorrectionResource;
@@ -38,6 +40,7 @@ use App\Support\AnalyticsPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -215,8 +218,8 @@ test('an undo needs a reason and the flag', function () {
         ->and(DeskUndo::count())->toBe(0);
 });
 
-test('the gates are Door+ and Manager+, only with the flag on', function (Role $role, bool $door, bool $any) {
-    $user = User::factory()->create(['role' => $role]);
+test('the gates are Door+ and Manager+, only with the flag on', function (Role $role, bool $door, bool $any, DeskPermission $access = DeskPermission::NotAllowed) {
+    $user = User::factory()->create(['role' => $role, 'desk_undo_access' => $access]);
 
     expect(Gate::forUser($user)->allows('undo-desk-activity'))->toBe($door)
         ->and(Gate::forUser($user)->allows('undo-desk-activity-any-member'))->toBe($any);
@@ -227,6 +230,9 @@ test('the gates are Door+ and Manager+, only with the flag on', function (Role $
 })->with([
     [Role::Volunteer, false, false],
     [Role::Door, true, false],
+    'Door, Allowed' => [Role::Door, true, true, DeskPermission::Allowed],
+    'Door, with a PIN' => [Role::Door, true, true, DeskPermission::WithApproval],
+    'Volunteer, Allowed' => [Role::Volunteer, false, false, DeskPermission::Allowed],
     [Role::Manager, true, true],
     [Role::Owner, true, true],
 ]);
@@ -292,6 +298,92 @@ test('desk undos are append-only', function () {
         ->and(Gate::forUser($this->owner)->allows('create', DeskUndo::class))->toBeFalse()
         ->and(Gate::forUser($this->manager)->allows('viewAny', DeskUndo::class))->toBeTrue()
         ->and(Gate::forUser($this->door)->allows('viewAny', DeskUndo::class))->toBeFalse();
+});
+
+describe('per-person Desk Undo access', function () {
+    beforeEach(function () {
+        $this->manager->forceFill(['desk_pin' => '4321'])->saveQuietly();
+
+        // The refund on $this->member, then another member served since, so
+        // $this->member is no longer Door's last member.
+        $this->visit = refundedVisit($this);
+        $this->travel(1)->minute();
+        undoVisit($this, Member::factory()->create(['category_id' => $this->category->id]), ['checked_in_at' => now()]);
+        $this->key = 'refund:'.$this->visit->id;
+    });
+
+    test('Allowed: Door undoes for any member and past the window, with no PIN', function () {
+        $this->door->updateQuietly(['desk_undo_access' => DeskPermission::Allowed]);
+        PaymentCorrection::query()->update(['created_at' => now()->subHours(2)]);
+        $service = app(DeskUndoService::class);
+
+        expect($service->memberRefusal($this->member, $this->door))->toBeNull()
+            ->and($service->needsApproval($this->member, [$this->key], $this->door))->toBeFalse();
+
+        $service->undo($this->member, [$this->key], $this->door, 'Came back in');
+
+        expect($this->visit->fresh()->isDeskRefunded())->toBeFalse()
+            ->and(DeskUndo::sole()->approved_by)->toBeNull();
+    });
+
+    test('with a PIN: needed only past Door\'s own reach, refused without it, recorded with it', function () {
+        $this->door->updateQuietly(['desk_undo_access' => DeskPermission::WithApproval]);
+        $service = app(DeskUndoService::class);
+
+        expect($service->memberRefusal($this->member, $this->door))->toBeNull()
+            ->and($service->needsApproval($this->member, [$this->key], $this->door))->toBeTrue();
+
+        // Door's own last member, inside the window: no PIN.
+        $last = $service->lastMemberFor($this->door);
+        $ownKey = DeskUndoKind::CheckIn->value.':'.Attendance::where('member_id', $last->id)->sole()->id;
+        expect($service->needsApproval($last, [$ownKey], $this->door))->toBeFalse();
+        $this->travel(31)->minutes();
+        expect($service->lastMemberFor($this->door)->id)->toBe($last->id)
+            ->and($service->needsApproval($last, [$ownKey], $this->door))->toBeTrue();
+
+        foreach ([[null, null], [$this->manager->id, '0000'], [$this->door->id, '4321']] as [$approverId, $pin]) {
+            expect(fn () => $service->undo($this->member, [$this->key], $this->door, 'x', $approverId, $pin))->toThrow(CheckInRefused::class);
+        }
+        expect(DeskUndo::count())->toBe(0)
+            ->and($this->visit->fresh()->isDeskRefunded())->toBeTrue();
+        RateLimiter::clear('desk-pin:'.$this->manager->id);
+
+        $service->undo($this->member, [$this->key], $this->door, 'Came back in', $this->manager->id, '4321');
+
+        expect($this->visit->fresh()->isDeskRefunded())->toBeFalse()
+            ->and(DeskUndo::sole()->approved_by)->toBe($this->manager->id)
+            ->and(DeskUndo::sole()->undone_by)->toBe($this->door->id)
+            ->and($this->owner->notifications->pluck('data.body')->implode(' | '))->toContain('approved by '.$this->manager->name);
+    });
+
+    test('not allowed is unchanged: no PIN offered, still only the last member', function () {
+        expect(app(DeskUndoService::class)->needsApproval($this->member, [$this->key], $this->door))->toBeFalse()
+            ->and(fn () => app(DeskUndoService::class)->undo($this->member, [$this->key], $this->door, 'x', $this->manager->id, '4321'))->toThrow(HttpException::class)
+            ->and(DeskUndo::count())->toBe(0);
+    });
+
+    test('on the screen, a Door login with a PIN picks any member and a Manager approves', function () {
+        $this->door->updateQuietly(['desk_undo_access' => DeskPermission::WithApproval]);
+
+        $screen = Livewire::test(UndoAtDesk::class)
+            ->assertFormFieldVisible('member_id')
+            ->fillForm(['member_id' => $this->member->id])
+            ->assertFormFieldHidden('approval_pin')
+            ->fillForm(['activities' => [$this->key], 'reason' => 'Came back in'])
+            ->assertFormFieldVisible('approver_id')
+            ->assertFormFieldVisible('approval_pin')
+            ->fillForm(['approver_id' => $this->manager->id, 'approval_pin' => '0000'])
+            ->callAction('undo');
+
+        expect(DeskUndo::count())->toBe(0)
+            ->and($screen->get('data.approval_pin'))->toBeNull()
+            ->and(sentNotifications()->map->getTitle()->values()->all())->toContain('That PIN doesn’t match '.$this->manager->name.'’s — nothing undone.');
+
+        $screen->fillForm(['approval_pin' => '4321'])->callAction('undo')->assertHasNoActionErrors();
+
+        expect(DeskUndo::sole()->approved_by)->toBe($this->manager->id);
+        RateLimiter::clear('desk-pin:'.$this->manager->id);
+    });
 });
 
 describe('sales', function () {

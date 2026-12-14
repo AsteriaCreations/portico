@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Users\Schemas;
 
 use App\Enums\DeskCompAccess;
+use App\Enums\DeskPermission;
 use App\Enums\Role;
 use App\Models\Member;
 use App\Models\User;
@@ -72,6 +73,14 @@ class UserForm
                     ->default(DeskCompAccess::DoorAllowedOnly)
                     ->required()
                     ->helperText(__("Which comp reasons this person may use at the Check-In Desk. Door-allowed reasons (Comp Reasons) are open to every Door login. With a Manager's PIN, any other reason needs a Manager to type their desk PIN on the spot; the visit records who approved."))
+                    ->visible(fn (Get $get): bool => $get('role') === Role::Door->value || $get('role') === Role::Door),
+                // Door only, likewise: Manager+ always has this reach.
+                Select::make('desk_undo_access')
+                    ->label('Desk Undo for any member')
+                    ->options(DeskPermission::class)
+                    ->default(DeskPermission::NotAllowed)
+                    ->required()
+                    ->helperText(__("Whether this person can undo like a Manager on the Desk Undo screen: for any member checked in tonight, and past the undo window — including voiding a paid check-in. Not allowed: only their own last member, within the window. With a Manager's PIN: a Manager types their desk PIN on the spot, and the undo records who approved."))
                     ->visible(fn (Get $get): bool => $get('role') === Role::Door->value || $get('role') === Role::Door),
                 Select::make('member_id')
                     ->label('Linked member')

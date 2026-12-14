@@ -3,9 +3,11 @@
 namespace App\Filament\Admin\Pages;
 
 use App\Enums\DeskUndoKind;
+use App\Exceptions\CheckInRefused;
 use App\Filament\Concerns\TranslatesPageLabels;
 use App\Models\DeskUndo;
 use App\Models\Member;
+use App\Models\User;
 use App\Services\DeskUndoActivity;
 use App\Services\DeskUndoService;
 use BackedEnum;
@@ -24,7 +26,8 @@ use UnitEnum;
 /**
  * The Desk Undo screen: take back a desk refund, a departure, a sale or a
  * whole check-in done by mistake. Door+ sees only the last member they served; Manager+ can pick
- * any member. The rules and the writes live in DeskUndoService; this page
+ * any member, and so can a Door login whose users.desk_undo_access gives it
+ * that reach -- under "With a Manager's PIN", a Manager approves on the spot. The rules and the writes live in DeskUndoService; this page
  * resolves the member server-side, shows what can be undone, collects the
  * reason, and re-checks the gate.
  */
@@ -98,6 +101,18 @@ class UndoAtDesk extends Page
         return $this->service()->activitiesFor($member, auth()->user());
     }
 
+    /**
+     * Whether what's ticked needs a Manager's desk PIN for this login.
+     */
+    public function needsApproval(): bool
+    {
+        $member = $this->getMember();
+        $keys = array_values($this->data['activities'] ?? []);
+
+        return $member !== null && $keys !== []
+            && $this->service()->needsApproval($member, $keys, auth()->user());
+    }
+
     public function isTrainingMode(): bool
     {
         return (bool) session('checkin.training_mode', false);
@@ -124,12 +139,29 @@ class UndoAtDesk extends Page
                     ->descriptions(fn (): array => $this->getActivities()->mapWithKeys(fn (DeskUndoActivity $activity): array => [$activity->key => $activity->refusal ?? $activity->detail])->all())
                     ->disableOptionWhen(fn (string $value): bool => $this->getActivities()->firstWhere('key', $value)?->refusal !== null)
                     ->visible(fn (): bool => $this->getActivities()->isNotEmpty())
+                    // Redraws the Manager PIN fields as things are ticked.
+                    ->live()
                     ->required(),
                 TextInput::make('reason')
                     ->label(__('Reason'))
                     ->visible(fn (): bool => $this->getActivities()->isNotEmpty())
                     ->required()
                     ->maxLength(200),
+                Select::make('approver_id')
+                    ->label(__('Approving Manager'))
+                    ->options(fn (): array => User::query()->deskApprovers()->orderBy('name')->pluck('name', 'id')->all())
+                    ->helperText(fn (): string => User::query()->deskApprovers()->exists()
+                        ? __('This member isn\'t the last one you served, or it\'s more than :minutes minutes ago, so a Manager has to approve. Ask one to pick their name and type their desk PIN.', ['minutes' => $this->service()->windowMinutes()])
+                        : __('This needs a Manager, and no Manager has set a desk PIN yet (My account).'))
+                    ->visible(fn (): bool => $this->needsApproval())
+                    ->required(fn (): bool => $this->needsApproval()),
+                TextInput::make('approval_pin')
+                    ->label(__('Manager PIN'))
+                    ->password()
+                    ->autocomplete('off')
+                    ->extraInputAttributes(['inputmode' => 'numeric'])
+                    ->visible(fn (): bool => $this->needsApproval())
+                    ->required(fn (): bool => $this->needsApproval()),
             ]);
     }
 
@@ -162,7 +194,28 @@ class UndoAtDesk extends Page
                 $member = $this->getMember();
                 abort_unless($member, 404);
 
-                $undos = $this->service()->undo($member, array_values($data['activities'] ?? []), auth()->user(), $data['reason']);
+                try {
+                    $undos = $this->service()->undo(
+                        $member,
+                        array_values($data['activities'] ?? []),
+                        auth()->user(),
+                        $data['reason'],
+                        $data['approver_id'] ?? null,
+                        $data['approval_pin'] ?? null,
+                    );
+                } catch (CheckInRefused $refused) {
+                    // Never left sitting in the form for the next try.
+                    $this->data['approval_pin'] = null;
+
+                    Notification::make()
+                        ->title($refused->title)
+                        ->body($refused->body)
+                        ->warning()
+                        ->persistent()
+                        ->send();
+
+                    return;
+                }
 
                 $voided = $undos->contains(fn (DeskUndo $undo): bool => $undo->kind === DeskUndoKind::CheckIn);
 
@@ -183,6 +236,8 @@ class UndoAtDesk extends Page
                     'member_id' => $member->id,
                     'activities' => [],
                     'reason' => null,
+                    'approver_id' => null,
+                    'approval_pin' => null,
                 ]);
             });
     }

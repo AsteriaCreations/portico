@@ -62,7 +62,7 @@ class DeskUndoService
      */
     public const LAST_MEMBER_LOOKBACK_HOURS = 12;
 
-    public function __construct(private CapacityService $capacity) {}
+    public function __construct(private CapacityService $capacity, private DeskApprovalService $approvals) {}
 
     public function windowMinutes(): int
     {
@@ -121,7 +121,7 @@ class DeskUndoService
         return match (true) {
             ! MembershipSetting::current()->desk_undo_enabled => __('The Desk Undo screen is turned off.'),
             ! $user->role->atLeast(Role::Door) => __('Only Door staff or above can undo a desk activity.'),
-            ! $user->role->atLeast(Role::Manager) && $this->lastMemberFor($user)?->id !== $member->id => __('You can only undo for the last member you served. A Manager can undo for anyone.'),
+            ! $this->reaches($user) && $this->lastMemberFor($user)?->id !== $member->id => __('You can only undo for the last member you served. A Manager can undo for anyone.'),
             default => null,
         };
     }
@@ -146,12 +146,40 @@ class DeskUndoService
     }
 
     /**
+     * Whether undoing these activities for this member needs a Manager's
+     * desk PIN: only for a login under "With a Manager's PIN"
+     * (users.desk_undo_access), and only when it reaches past a Door login's
+     * own limits -- another member than its last one, or something older
+     * than the undo window.
+     *
+     * @param  list<string>  $keys
+     */
+    public function needsApproval(Member $member, array $keys, User $user): bool
+    {
+        if (! $user->mayUndoWithApproval()) {
+            return false;
+        }
+
+        if ($this->lastMemberFor($user)?->id !== $member->id) {
+            return true;
+        }
+
+        return $this->activitiesFor($member, $user)
+            ->whereIn('key', $keys)
+            ->contains(fn (DeskUndoActivity $activity): bool => $this->isPastDoorWindow($activity->at));
+    }
+
+    /**
      * Undoes the chosen activities (by DeskUndoActivity::$key) in one go.
+     *
+     * A login that needs a Manager's PIN for this (needsApproval()) gets the
+     * whole undo refused, by App\Exceptions\CheckInRefused, on a wrong or
+     * missing one; the approver is kept on each desk_undos row.
      *
      * @param  list<string>  $keys
      * @return Collection<int, DeskUndo>
      */
-    public function undo(Member $member, array $keys, User $by, string $reason): Collection
+    public function undo(Member $member, array $keys, User $by, string $reason, int|string|null $approverId = null, ?string $approvalPin = null): Collection
     {
         abort_if(blank($reason), 422, __('A reason is required to undo a desk activity.'));
         abort_if($keys === [], 422, __('Pick at least one thing to undo.'));
@@ -174,11 +202,17 @@ class DeskUndoService
             );
         }
 
+        // Before the transaction, like the settings read below: a wrong PIN
+        // is counted in the cache, which a rollback would erase.
+        $approver = $this->needsApproval($member, $keys, $by)
+            ? $this->approvals->approve($approverId, $approvalPin, __('nothing undone'))
+            : null;
+
         // Read before the transaction: lockForAdmission() has to be its
         // first read (see CapacityService).
         MembershipSetting::current();
 
-        $undos = DB::transaction(function () use ($member, $keys, $by, $reason): Collection {
+        $undos = DB::transaction(function () use ($member, $keys, $by, $reason, $approver): Collection {
             $this->capacity->lockForAdmission();
 
             $undos = collect();
@@ -203,10 +237,15 @@ class DeskUndoService
                 });
             }
 
+            if ($approver) {
+                // Set as each row is written, in the same transaction.
+                $undos->each(fn (DeskUndo $undo) => $undo->forceFill(['approved_by' => $approver->id])->save());
+            }
+
             return $undos;
         });
 
-        $this->notifyOwners($member, $undos, $by, $reason);
+        $this->notifyOwners($member, $undos, $by, $reason, $approver);
 
         return $undos;
     }
@@ -321,6 +360,7 @@ class DeskUndoService
             },
             subscriptions: $rows,
             requiresKey: $checkIn?->key,
+            at: $first->created_at,
         );
     }
 
@@ -386,6 +426,7 @@ class DeskUndoService
                     },
                     dayPass: $pass,
                     requiresKey: $checkIn?->key,
+                    at: $pass->created_at,
                 );
             });
     }
@@ -505,6 +546,7 @@ class DeskUndoService
                 default => null,
             },
             refund: $refund,
+            at: $refund->created_at,
         );
     }
 
@@ -526,6 +568,7 @@ class DeskUndoService
                 ! $this->capacity->hasRoom($visit->event->event_date) => __('The venue is at capacity.'),
                 default => null,
             },
+            at: $visit->departed_at,
         );
     }
 
@@ -559,6 +602,7 @@ class DeskUndoService
                 $this->isPastWindow($visit->checked_in_at, $user) => $this->pastWindowMessage(),
                 default => null,
             },
+            at: $visit->checked_in_at,
         );
     }
 
@@ -685,8 +729,22 @@ class DeskUndoService
 
     private function isPastWindow(?CarbonInterface $at, User $user): bool
     {
-        return ! $user->role->atLeast(Role::Manager)
-            && ($at === null || $at->copy()->addMinutes($this->windowMinutes())->isPast());
+        return ! $this->reaches($user) && $this->isPastDoorWindow($at);
+    }
+
+    private function isPastDoorWindow(?CarbonInterface $at): bool
+    {
+        return $at === null || $at->copy()->addMinutes($this->windowMinutes())->isPast();
+    }
+
+    /**
+     * Whether this login undoes like a Manager -- any member, any time
+     * tonight: Manager+, a Door login set to "Allowed", or one set to "With a
+     * Manager's PIN" (the PIN is asked for in undo(), via needsApproval()).
+     */
+    private function reaches(User $user): bool
+    {
+        return $user->hasManagerUndoReach() || $user->mayUndoWithApproval();
     }
 
     private function pastWindowMessage(): string
@@ -705,7 +763,7 @@ class DeskUndoService
      *
      * @param  Collection<int, DeskUndo>  $undos
      */
-    private function notifyOwners(Member $member, Collection $undos, User $by, string $reason): void
+    private function notifyOwners(Member $member, Collection $undos, User $by, string $reason, ?User $approver = null): void
     {
         $owners = User::query()->where('active', true)->where('role', Role::Owner)->get();
 
@@ -715,11 +773,18 @@ class DeskUndoService
 
         $notification = Notification::make()
             ->title(__('Undone at the desk: :username', ['username' => $member->username]))
-            ->body(__(':what, by :name. Reason: :reason', [
-                'what' => $undos->map(fn (DeskUndo $undo): string => $undo->kind->getLabel())->implode(', '),
-                'name' => $by->name,
-                'reason' => $reason,
-            ]))
+            ->body($approver
+                ? __(':what, by :name, approved by :approver. Reason: :reason', [
+                    'what' => $undos->map(fn (DeskUndo $undo): string => $undo->kind->getLabel())->implode(', '),
+                    'name' => $by->name,
+                    'approver' => $approver->name,
+                    'reason' => $reason,
+                ])
+                : __(':what, by :name. Reason: :reason', [
+                    'what' => $undos->map(fn (DeskUndo $undo): string => $undo->kind->getLabel())->implode(', '),
+                    'name' => $by->name,
+                    'reason' => $reason,
+                ]))
             ->actions([
                 Action::make('view')
                     ->label('View member')
