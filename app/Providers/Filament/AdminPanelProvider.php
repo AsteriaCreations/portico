@@ -84,12 +84,15 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\Filament\Admin\Resources')
             ->discoverPages(in: app_path('Filament/Admin/Pages'), for: 'App\Filament\Admin\Pages')
+            ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\Filament\Admin\Clusters')
             // Explicit order for the left rail. Dashboard, the Check-In Desk,
             // and Analytics stay ungrouped and render above all of these.
-            // The admin and catalog/config groups are collapsed by default so
-            // the rail isn't a wall of text -- the operational groups and each
-            // staff member's own pages (My work) are not. Collapsing is
-            // remembered per browser.
+            // The admin and config groups are collapsed by default so the rail
+            // isn't a wall of text -- the operational groups and each staff
+            // member's own pages (My work) are not. Collapsing is remembered
+            // per browser. The setup catalogs aren't in the rail at all: they
+            // share one "Club setup" entry under System (ClubSetupCluster),
+            // with their own side menu grouped Desk & Money / Members & Events.
             //
             // Keyed by the English name each Resource/Page still gives as its
             // `$navigationGroup`, with the label as a closure: the panel is built
@@ -100,8 +103,6 @@ class AdminPanelProvider extends PanelProvider
                 'My work' => NavigationGroup::make()->label(fn (): string => __('My work')),
                 'Records' => NavigationGroup::make()->label(fn (): string => __('Records')),
                 'Staff admin' => NavigationGroup::make()->label(fn (): string => __('Staff admin'))->collapsed(),
-                'Desk & Money' => NavigationGroup::make()->label(fn (): string => __('Desk & Money'))->collapsed(),
-                'Members & Events' => NavigationGroup::make()->label(fn (): string => __('Members & Events'))->collapsed(),
                 'System' => NavigationGroup::make()->label(fn (): string => __('System'))->collapsed(),
             ])
             // Every role's way to its own account settings. Neither page is

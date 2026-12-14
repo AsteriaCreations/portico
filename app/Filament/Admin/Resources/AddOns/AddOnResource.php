@@ -7,6 +7,7 @@ use App\Filament\Admin\Resources\AddOns\Pages\EditAddOn;
 use App\Filament\Admin\Resources\AddOns\Pages\ListAddOns;
 use App\Filament\Admin\Resources\AddOns\Schemas\AddOnForm;
 use App\Filament\Admin\Resources\AddOns\Tables\AddOnsTable;
+use App\Filament\Concerns\InClubSetup;
 use App\Filament\Concerns\TranslatesResourceLabels;
 use App\Models\AddOn;
 use BackedEnum;
@@ -18,6 +19,7 @@ use UnitEnum;
 
 class AddOnResource extends Resource
 {
+    use InClubSetup;
     use TranslatesResourceLabels;
 
     protected static ?string $model = AddOn::class;

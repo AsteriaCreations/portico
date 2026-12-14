@@ -30,8 +30,8 @@ test('the events, subscriptions, plans and event types pages render for an activ
 
     $this->get('/admin/events')->assertSuccessful();
     $this->get('/admin/subscriptions')->assertSuccessful();
-    $this->get('/admin/plans')->assertSuccessful();
-    $this->get('/admin/event-types')->assertSuccessful();
+    $this->get('/admin/club-setup/plans')->assertSuccessful();
+    $this->get('/admin/club-setup/event-types')->assertSuccessful();
 });
 
 test('an event edit page with its attendance relation manager renders for an active user', function () {

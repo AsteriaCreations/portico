@@ -36,7 +36,7 @@ test('a manager can create a category', function () {
 test('a door volunteer has no access to the categories resource', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
 
-    $this->get('/admin/categories')->assertForbidden();
+    $this->get('/admin/club-setup/categories')->assertForbidden();
 });
 
 test('a manager can freely rename and delete a custom category', function () {

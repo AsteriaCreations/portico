@@ -44,7 +44,7 @@ seeded admin login for day-to-day work.
 
 ## Settings screens
 
-All are Manager+ unless noted. They're grouped in the left nav exactly as listed here.
+All are Manager+ unless noted. In the left nav they share one entry, **Club setup** (under System, `/admin/club-setup`), whose own side menu groups them exactly as listed here. The rail shows Club setup only to someone who can open at least one of them.
 
 ### Desk & Money
 
