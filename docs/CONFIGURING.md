@@ -122,6 +122,7 @@ rarely need to touch most of them.
 |---|---|---|
 | Allow guests during probation | off | Lets a member still on probation register a guest at the Check-In Desk. |
 | Max guests per member per night | *(blank — no limit)* | How many new guests one member may register in a night, counted from when they checked in (a late event doesn't reset it at midnight). Returning guests who check in under them don't count. |
+| Visits needed before bringing a guest | *(blank — no minimum)* | How many arrived visits a member needs before tonight's to register a guest. Tonight's visit doesn't count, so 2 means from their third visit on. Visits from before these records (`prior_visits`) count. |
 | Move a guest on when their follow-up is sent | on | When a guest is marked "follow-up sent" on the Members list, moves them out of Guest into the category below. Off, they stay a Guest and only the follow-up is recorded. |
 | Category after follow-up | *(blank — Irregular)* | Where a guest goes once their follow-up is sent. If the chosen category is later deleted, Irregular is used. |
 | Private rentals can bring guests | on | Lets the people in a member's private rental include non-members, registered at the desk as the renter's guests (only the renter can register them there, the nightly guest limit doesn't apply, and probation still does). Off, everyone in the group must already be a member: a Guest-category member is turned away at a rental. Only matters while Private room rentals is on. |

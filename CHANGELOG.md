@@ -12,6 +12,12 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Visits needed before bringing a guest:** a new Membership Settings field under Guests. A
+  member can register a guest at the Check-In Desk only once they have that many arrived visits
+  before tonight (tonight's doesn't count; `prior_visits` does). The desk shows "Cannot bring a
+  guest yet — needs N visits before tonight (has M)" in place of the button. Blank (the default)
+  means no minimum, so upgrading changes nothing. Needs `migrate`
+  (`membership_settings.min_visits_before_guests`).
 - **Vote on suggestions:** a new **Suggestions** page (Staff, Volunteer+, with *Suggest an
   improvement* on) lists every suggestion with its status and the note left with it, most votes
   first and open ones by default, without saying who sent it. **+1** adds a vote and pressing it

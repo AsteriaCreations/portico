@@ -69,3 +69,34 @@ test('the guest limit and a taken username are refused with a message, saving no
         ->toThrow(GuestRefused::class, 'Guest limit reached');
     expect(Member::where('sponsor_id', $this->sponsor->id)->count())->toBe(1);
 });
+
+test('with a visit minimum, tonight\'s visit does not count: one earlier visit is short of 2, two earlier visits are enough', function () {
+    MembershipSetting::current()->update(['min_visits_before_guests' => 2]);
+
+    // One arrival before tonight (beforeEach): short of 2.
+    expect($this->service->canRegister($this->sponsor, $this->visit))->toBeFalse();
+    expect(fn () => $this->service->register($this->sponsor, $this->visit, guestDetails()))
+        ->toThrow(HttpException::class);
+    expect(Member::where('username', 'newguest')->exists())->toBeFalse();
+
+    // An unarrived prepay doesn't count either.
+    Attendance::factory()->for($this->sponsor)->for(Event::factory()->create(['event_date' => today()->subMonth()->toDateString()]))->create(['checked_in_at' => null]);
+    expect($this->service->canRegister($this->sponsor, $this->visit))->toBeFalse();
+
+    Attendance::factory()->for($this->sponsor)->for(Event::factory()->create(['event_date' => today()->subWeek()->toDateString()]))->create(['checked_in_at' => now()->subWeek()]);
+
+    expect($this->service->canRegister($this->sponsor, $this->visit))->toBeTrue();
+    expect($this->service->register($this->sponsor, $this->visit, guestDetails())->sponsor_id)->toBe($this->sponsor->id);
+});
+
+test('visits from before these records count toward the visit minimum, and blank means no minimum', function () {
+    MembershipSetting::current()->update(['min_visits_before_guests' => 3]);
+    expect($this->service->canRegister($this->sponsor, $this->visit))->toBeFalse();
+
+    $this->sponsor->update(['prior_visits' => 2]);
+    expect($this->service->canRegister($this->sponsor->fresh(), $this->visit))->toBeTrue();
+
+    $this->sponsor->update(['prior_visits' => 0]);
+    MembershipSetting::current()->update(['min_visits_before_guests' => null]);
+    expect($this->service->canRegister($this->sponsor->fresh(), $this->visit))->toBeTrue();
+});
