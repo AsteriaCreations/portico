@@ -50,7 +50,16 @@ class CheckInService
         // that both saw no existing row — fails atomically on the database's
         // own unique constraint rather than leaving a half-written
         // subscription purchase with no attendance row behind.
-        return DB::transaction(function () use ($member, $event, $staff, $request, $openShift, $paymentMethod, $capacity): CheckInResult {
+        // A Manager's PIN is checked before the transaction, never inside it:
+        // the rate limiter's wrong-try count lives in the cache, which is a
+        // database table by default, and the refusal's rollback would erase
+        // it -- so the lockout would never engage.
+        $compReason = $request->compEntry && $request->compReasonId ? CompReason::find($request->compReasonId) : null;
+        $compApprover = $request->compEntry && $staff->needsApprovalToCompWith($compReason)
+            ? app(DeskApprovalService::class)->approve($request->compApproverId, $request->compApprovalPin)
+            : null;
+
+        return DB::transaction(function () use ($member, $event, $staff, $request, $openShift, $paymentMethod, $capacity, $compReason, $compApprover): CheckInResult {
             // First statement in the transaction, before any
             // other read -- see lockForAdmission(). Every
             // capped thing sold here (building spots, add-ons
@@ -218,10 +227,6 @@ class CheckInService
             // they'd get.
             $compReasonId = null;
             $compApprovedBy = null;
-            $compReason = $request->compEntry && $request->compReasonId ? CompReason::find($request->compReasonId) : null;
-            $compApprover = $request->compEntry && $staff->needsApprovalToCompWith($compReason)
-                ? app(DeskApprovalService::class)->approve($request->compApproverId, $request->compApprovalPin)
-                : null;
             if ($request->compEntry && Gate::forUser($staff)->allows('grant-event-comp', [$compReason, $compApprover])) {
                 $breakdown = app(PricingService::class)->applyEventComp($breakdown);
                 $compReasonId = $compReason?->id;

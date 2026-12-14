@@ -12,6 +12,14 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Desk Undo for any member, per person.** On the Users page, an Admin+ picks each Door login's
+  **Desk Undo for any member**: *Not allowed* (the default, so upgrading changes nothing), *With a
+  Manager's PIN*, or *Allowed*. Granted, the login undoes like a Manager: any member checked in tonight,
+  past the undo window, voiding a paid check-in included. Under *With a Manager's PIN*, the Desk Undo
+  screen asks for **Approving Manager** and **Manager PIN** only when the undo goes past the login's own
+  reach, and the member's Desk undos tab shows *Approved by*. Needs `migrate`
+  (`users.desk_undo_access`, `desk_undos.approved_by`).
+
 - **Comp access per person, and Manager approval at the desk.** On the Users page, an Admin+ picks
   each Door login's **Comp entry at the desk**: *Door-allowed reasons only* (the default, so upgrading
   changes nothing), *Any reason, with a Manager's PIN*, or *Any reason*. Under *with a Manager's PIN*,
@@ -140,6 +148,11 @@ releases below could carry small breaking changes in a minor release.
   redirect there. Who can open each catalog is unchanged.
 
 ### Fixed
+
+- **Five wrong Manager PINs now really lock approvals.** The desk checked the PIN inside the check-in's
+  database transaction, so with the database cache store (the default) a refused check-in's rollback
+  also erased the wrong try, and the lockout never engaged. The PIN is now checked before the
+  transaction opens.
 
 - Filament's published `public/` assets now match the locked Filament 5.12.5 (the Dependabot bump in #326 left them at 5.12.4,
   so `php artisan filament:assets` on deploy left a dirty tree). The Inter font files from older

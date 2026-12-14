@@ -212,7 +212,7 @@ automatically after an event to comp-listed members who arrived (`comp_reasons.g
 | `payment_corrections` | A same-night paid entry converted into a subscription, or a desk refund soon after check-in (`subscription_id` empty; see below) | `old_amount_paid`, `new_amount_paid`, `subscription_amount`, `net_amount` |
 | `payment_method_corrections` | A visit's payment method fixed at the desk, amount unchanged (`old_payment_method` → `new_payment_method`); the visit row itself now carries the new method | `amount` (informational; already in the visit's `amount_paid`) |
 | `visit_removals` | A deleted visit, a copy of what it had paid | `amount_paid` |
-| `desk_undos` | One activity taken back on the Desk Undo screen: `kind` = `refund`, `departure`, `subscription`, `day_pass` or `check_in`; `snapshot` (JSON) is the undone row as it was; `reason`, `undone_by`, `register_shift_id` | `amount` (money handed back, or collected again for an undone refund), `payment_method` |
+| `desk_undos` | One activity taken back on the Desk Undo screen: `kind` = `refund`, `departure`, `subscription`, `day_pass` or `check_in`; `snapshot` (JSON) is the undone row as it was; `reason`, `undone_by`, `register_shift_id` | `amount` (money handed back, or collected again for an undone refund), `payment_method`, `approved_by` (the Manager whose desk PIN approved it, when needed) |
 | `instructor_payouts` | Cash paid to an event's instructor out of the drawer (signed; corrections are further rows) | `amount` (`calculated_amount` = what the rule suggested) |
 | `register_drops` | Cash taken out of the drawer mid-shift | `amount` |
 | `cash_exchanges` | Cash handed out of the drawer to someone who paid the same electronically (e.g. Venmo for change). Not revenue (signed; corrections are further rows) | `amount` = cash out; `amount + fee` = received by `payment_method` |
@@ -298,7 +298,10 @@ drawer, add those rows back (see recipe).
 ### Staff
 
 `users` = staff logins: `role` ∈ `showrunner`, `volunteer`, `dm`, `door`, `manager`, `admin`,
-`owner` (in increasing rank); `member_id` links a login to their member record. `password`, `remember_token` and the framework tables
+`owner` (in increasing rank); `member_id` links a login to their member record. For a Door login,
+`desk_comp_access` (`door_allowed_only`, `with_approval`, `any_reason`) and `desk_undo_access`
+(`not_allowed`, `with_approval`, `allowed`) widen what it may do at the desk; `desk_pin` is a
+Manager's hashed approval PIN. `password`, `remember_token` and the framework tables
 (`sessions`, `cache*`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`,
 `notifications`, `migrations`, `command_runs`) are not for reporting.
 

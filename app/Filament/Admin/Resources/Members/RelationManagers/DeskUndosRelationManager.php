@@ -58,6 +58,9 @@ class DeskUndosRelationManager extends RelationManager
                     ->wrap(),
                 TextColumn::make('undoneBy.name')
                     ->label('Undone by'),
+                TextColumn::make('approvedBy.name')
+                    ->label('Approved by')
+                    ->placeholder(__('—')),
             ])
             ->headerActions([])
             ->recordActions([])

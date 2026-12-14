@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * App\Services\DeskUndoService; see DeskUndoPolicy.
  */
 #[Fillable([
-    'member_id', 'event_id', 'register_shift_id', 'kind', 'amount', 'payment_method', 'snapshot', 'reason', 'undone_by',
+    'member_id', 'event_id', 'register_shift_id', 'kind', 'amount', 'payment_method', 'snapshot', 'reason', 'undone_by', 'approved_by',
 ])]
 class DeskUndo extends Model
 {
@@ -47,6 +47,15 @@ class DeskUndo extends Model
     public function undoneBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'undone_by');
+    }
+
+    /**
+     * The Manager whose desk PIN let a Door login undo this; null when none
+     * was needed.
+     */
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 
     /**

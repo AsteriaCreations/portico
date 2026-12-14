@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\DeskCompAccess;
+use App\Enums\DeskPermission;
 use App\Enums\Role;
 use App\Support\TemporaryPassword;
 use Database\Factories\UserFactory;
@@ -20,7 +21,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'email', 'contact_email', 'email_opt_in', 'colorblind_palette', 'password', 'role', 'desk_comp_access', 'active', 'member_id', 'default_register_id', 'must_change_password'])]
+#[Fillable(['name', 'email', 'contact_email', 'email_opt_in', 'colorblind_palette', 'password', 'role', 'desk_comp_access', 'desk_undo_access', 'active', 'member_id', 'default_register_id', 'must_change_password'])]
 #[Hidden(['password', 'desk_pin', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -36,6 +37,7 @@ class User extends Authenticatable implements FilamentUser
     protected $attributes = [
         'email_opt_in' => true,
         'desk_comp_access' => 'door_allowed_only',
+        'desk_undo_access' => 'not_allowed',
     ];
 
     public function canAccessPanel(Panel $panel): bool
@@ -55,6 +57,7 @@ class User extends Authenticatable implements FilamentUser
             'password' => 'hashed',
             'role' => Role::class,
             'desk_comp_access' => DeskCompAccess::class,
+            'desk_undo_access' => DeskPermission::class,
             'desk_pin' => 'hashed',
             'active' => 'boolean',
             'must_change_password' => 'boolean',
@@ -161,10 +164,32 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * Whether this login can approve another's comp at the desk: an active
-     * Manager+ who has set a desk PIN on My account.
+     * Whether this login undoes like a Manager on its own: any member, any
+     * time tonight (DeskUndoService). Manager+, or Door under "Allowed"
+     * (users.desk_undo_access).
      */
-    public function canApproveDeskComps(): bool
+    public function hasManagerUndoReach(): bool
+    {
+        return $this->role->atLeast(Role::Manager)
+            || ($this->role->atLeast(Role::Door) && $this->desk_undo_access === DeskPermission::Allowed);
+    }
+
+    /**
+     * Whether this login undoes like a Manager only once a Manager types
+     * their desk PIN ("With a Manager's PIN").
+     */
+    public function mayUndoWithApproval(): bool
+    {
+        return $this->role->atLeast(Role::Door)
+            && ! $this->hasManagerUndoReach()
+            && $this->desk_undo_access === DeskPermission::WithApproval;
+    }
+
+    /**
+     * Whether this login can approve another's comp or Desk Undo at the
+     * desk: an active Manager+ who has set a desk PIN on My account.
+     */
+    public function canApproveAtDesk(): bool
     {
         return $this->active && $this->role->atLeast(Role::Manager) && $this->desk_pin !== null;
     }

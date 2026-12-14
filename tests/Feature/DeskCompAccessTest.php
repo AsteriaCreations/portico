@@ -2,6 +2,7 @@
 
 use App\Enums\AddOnKind;
 use App\Enums\DeskCompAccess;
+use App\Enums\DeskPermission;
 use App\Enums\EntryCoverageSource;
 use App\Enums\Role;
 use App\Filament\Admin\Pages\CheckIn;
@@ -155,6 +156,11 @@ test('the approval is re-checked on the server: no PIN, or an approver who is no
 });
 
 test('five wrong PINs lock that Manager\'s approvals, even for the right PIN', function () {
+    // The database cache store, as installed: a wrong try has to survive the
+    // refused check-in's rollback.
+    config(['cache.default' => 'database']);
+    app()->forgetInstance(Illuminate\Cache\RateLimiter::class);
+    RateLimiter::clearResolvedInstances();
     $this->actingAs(doorWithCompAccess(DeskCompAccess::AnyReasonWithApproval));
 
     foreach (range(1, 5) as $attempt) {
@@ -201,23 +207,27 @@ test('a Manager sets a hashed desk PIN on My account with their current password
         ->assertHasNoFormErrors();
 
     expect(Hash::check('2468', $manager->fresh()->desk_pin))->toBeTrue()
-        ->and($manager->fresh()->canApproveDeskComps())->toBeTrue();
+        ->and($manager->fresh()->canApproveAtDesk())->toBeTrue();
 
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
     Livewire::test(MyAccount::class)->assertFormFieldHidden('desk_pin');
 });
 
-test('an Admin sets a Door login\'s comp access on the Users page; the field shows only for Door', function () {
+test('an Admin sets a Door login\'s comp and Desk Undo access on the Users page; the fields show only for Door', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Admin]));
     $door = User::factory()->create(['active' => true, 'role' => Role::Door]);
 
     Livewire::test(EditUser::class, ['record' => $door->getRouteKey()])
         ->assertFormFieldVisible('desk_comp_access')
-        ->fillForm(['desk_comp_access' => DeskCompAccess::AnyReasonWithApproval->value])
+        ->assertFormFieldVisible('desk_undo_access')
+        ->fillForm(['desk_comp_access' => DeskCompAccess::AnyReasonWithApproval->value, 'desk_undo_access' => DeskPermission::Allowed->value])
         ->call('save')
         ->assertHasNoFormErrors()
         ->fillForm(['role' => Role::Manager->value])
-        ->assertFormFieldHidden('desk_comp_access');
+        ->assertFormFieldHidden('desk_comp_access')
+        ->assertFormFieldHidden('desk_undo_access');
 
-    expect($door->fresh()->desk_comp_access)->toBe(DeskCompAccess::AnyReasonWithApproval);
+    expect($door->fresh()->desk_comp_access)->toBe(DeskCompAccess::AnyReasonWithApproval)
+        ->and($door->fresh()->desk_undo_access)->toBe(DeskPermission::Allowed)
+        ->and(User::factory()->create(['role' => Role::Door])->fresh()->desk_undo_access)->toBe(DeskPermission::NotAllowed);
 });
