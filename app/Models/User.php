@@ -204,6 +204,72 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Whether this login can approve another's comp at $event: any desk
+     * approver, or -- with showrunner_comp_approval_enabled -- the event's
+     * own showrunner (a login linked to the member set as its showrunner)
+     * who has set a desk PIN. A showrunner gives up their own payout by
+     * approving (ShowrunnerPayoutService counts no comped entry). Never
+     * extends to Desk Undo, which stays canApproveAtDesk().
+     */
+    public function canApproveCompAt(?Event $event): bool
+    {
+        return $this->canApproveAtDesk() || $this->isShowrunnerApproverFor($event);
+    }
+
+    /**
+     * The showrunner half of canApproveCompAt().
+     */
+    public function isShowrunnerApproverFor(?Event $event): bool
+    {
+        return $event !== null
+            && $this->active
+            && $this->desk_pin !== null
+            && $this->member_id !== null
+            && (int) $event->showrunner_id === (int) $this->member_id
+            && MembershipSetting::current()->showrunner_comp_approval_enabled;
+    }
+
+    /**
+     * Whether this login may set a desk PIN on My account: a desk approver's
+     * role, or a showrunner of an event still to come while showrunners may
+     * approve comps.
+     */
+    public function maySetDeskPin(): bool
+    {
+        if ($this->role->atLeast(Role::Manager)) {
+            return true;
+        }
+
+        return $this->member_id !== null
+            && MembershipSetting::current()->showrunner_comp_approval_enabled
+            && Event::currentOrFutureQuery()->where('showrunner_id', $this->member_id)->exists();
+    }
+
+    /**
+     * Who may approve a comp at $event, for the desk's picker: the desk
+     * approvers, plus the event's own showrunner when they qualify.
+     *
+     * @return array<int, string>
+     */
+    public static function compApproverOptions(?Event $event): array
+    {
+        $options = self::query()->deskApprovers()->orderBy('name')->pluck('name', 'id')->all();
+
+        if ($event?->showrunner_id && MembershipSetting::current()->showrunner_comp_approval_enabled) {
+            self::query()
+                ->where('member_id', $event->showrunner_id)
+                ->whereNotIn('id', array_keys($options))
+                ->get()
+                ->filter(fn (self $user): bool => $user->isShowrunnerApproverFor($event))
+                ->each(function (self $user) use (&$options): void {
+                    $options[$user->id] = __(':name (showrunner)', ['name' => $user->name]);
+                });
+        }
+
+        return $options;
+    }
+
+    /**
      * Active Manager+ logins with a desk PIN, for the desk's approver picker.
      *
      * @param  Builder<self>  $query

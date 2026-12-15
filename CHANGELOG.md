@@ -12,6 +12,15 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Showrunners approve comps at their own event.** A new Feature Flag, **Showrunners approve comps at
+  their own event** (off by default). With it on, where a desk login needs a Manager's PIN to comp,
+  the event's own showrunner can approve instead: their login, linked to the member set as the
+  event's showrunner, sets a desk PIN on **My account** and appears as *Name (showrunner)* in the
+  desk's **Approved by** picker. They can approve any active reason, but only at their own event and
+  never a Desk Undo. Comped entries already count for nothing in the showrunner's payout, and
+  *Comp approved by* on the event's Attendance tab shows who approved each one. The desk fields are
+  renamed *Approved by* and *Approver PIN*. Needs `migrate` (`membership_settings`).
+
 - **Access change log on each staff login.** A user's page (Users, Admin+) gains an **Access change
   log** tab: every change to the login's role, *Comp entry at the desk*, *Desk Undo for any member* or
   *Active* switch, from what to what, who made it and when, including the role and any non-default

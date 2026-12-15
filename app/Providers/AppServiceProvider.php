@@ -111,9 +111,10 @@ class AppServiceProvider extends ServiceProvider
         // DeskApprovalService has checked that Manager's PIN and passed them
         // here as $approver. A forged payload naming any other reason -- or
         // none -- is still ignored. Callers pass the chosen reason:
-        // Gate::allows('grant-event-comp', [$reason]).
-        Gate::define('grant-event-comp', fn (User $user, ?CompReason $reason = null, ?User $approver = null): bool => $user->canCompWith($reason)
-            || ($user->needsApprovalToCompWith($reason) && $approver !== null && $approver->canApproveAtDesk()));
+        // Gate::allows('grant-event-comp', [$reason]). The approver may also
+        // be $event's own showrunner (User::canApproveCompAt()).
+        Gate::define('grant-event-comp', fn (User $user, ?CompReason $reason = null, ?User $approver = null, ?EventModel $event = null): bool => $user->canCompWith($reason)
+            || ($user->needsApprovalToCompWith($reason) && $approver !== null && $approver->canApproveCompAt($event)));
 
         // A fixed amount off entry at check-in (App\Models\DoorDiscount,
         // e.g. a food donation). Anyone who checks people in may apply one.

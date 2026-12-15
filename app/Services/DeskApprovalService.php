@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\CheckInRefused;
+use App\Models\Event;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -17,6 +18,10 @@ use Illuminate\Support\Facades\RateLimiter;
  * sign-in password is never typed at a shared screen. Five wrong PINs lock
  * that Manager's approvals for 15 minutes, so a PIN can't be guessed at the
  * desk.
+ *
+ * A comp at an event can also be approved by that event's own showrunner
+ * (User::canApproveCompAt()); pass the event as $compEvent. Without it only
+ * a Manager+ approves, as for every Desk Undo.
  *
  * Call it before any DB transaction, never inside one: a wrong try is
  * counted in the cache, a database table by default, and a refusal's
@@ -34,13 +39,15 @@ class DeskApprovalService
      *
      * @throws CheckInRefused
      */
-    public function approve(int|string|null $approverId, ?string $pin, ?string $notSaved = null): User
+    public function approve(int|string|null $approverId, ?string $pin, ?string $notSaved = null, ?Event $compEvent = null): User
     {
         $notSaved ??= __('check-in not saved');
 
         $approver = filled($approverId) ? User::find($approverId) : null;
 
-        if (! $approver?->canApproveAtDesk()) {
+        $mayApprove = $compEvent !== null ? $approver?->canApproveCompAt($compEvent) : $approver?->canApproveAtDesk();
+
+        if (! $mayApprove) {
             throw new CheckInRefused(
                 __('Pick the approving Manager — :not_saved.', ['not_saved' => $notSaved]),
                 __('Only an active Manager or above who has set a desk PIN on My account can approve this. Nothing was recorded or charged.'),

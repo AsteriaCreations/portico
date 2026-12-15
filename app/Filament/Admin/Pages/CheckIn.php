@@ -923,15 +923,15 @@ class CheckIn extends Page implements HasTable
                 // login can't use alone asks for a Manager on the spot.
                 // CheckInService re-checks the PIN (DeskApprovalService).
                 Select::make('comp_approver_id')
-                    ->label(__('Approving Manager'))
-                    ->options(fn (): array => User::query()->deskApprovers()->orderBy('name')->pluck('name', 'id')->all())
-                    ->helperText(fn (): ?string => User::query()->deskApprovers()->exists()
-                        ? __('This reason needs a Manager. Ask one to pick their name and type their desk PIN.')
+                    ->label(__('Approved by'))
+                    ->options(fn (): array => User::compApproverOptions($this->getSelectedEvent()))
+                    ->helperText(fn (): ?string => User::compApproverOptions($this->getSelectedEvent()) !== []
+                        ? __('This reason needs a Manager, or tonight\'s showrunner where allowed. Ask one to pick their name and type their desk PIN.')
                         : __('This reason needs a Manager, and no Manager has set a desk PIN yet (My account).'))
                     ->required(fn (Get $get): bool => $this->compNeedsApproval($get))
                     ->visible(fn (Get $get): bool => $canPreviewPricing && $this->compNeedsApproval($get)),
                 TextInput::make('comp_approval_pin')
-                    ->label(__('Manager PIN'))
+                    ->label(__('Approver PIN'))
                     ->password()
                     ->autocomplete('off')
                     ->extraInputAttributes(['inputmode' => 'numeric'])

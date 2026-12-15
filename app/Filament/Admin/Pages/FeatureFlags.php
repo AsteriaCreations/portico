@@ -68,6 +68,7 @@ class FeatureFlags extends Page
             'vouchers_enabled',
             'add_ons_enabled',
             'showrunner_comp_requests_enabled',
+            'showrunner_comp_approval_enabled',
             'manager_perk_enabled',
             'suspensions_enabled',
             'pool_enabled',
@@ -120,6 +121,10 @@ class FeatureFlags extends Page
                         Toggle::make('showrunner_comp_requests_enabled')
                             ->label('Showrunner comp requests enabled')
                             ->helperText(__('Turns off the Showrunner Comp Requests page and the Comp Requests tab on Events. Leave on unless this club doesn\'t run event Showrunners.'))
+                            ->required(),
+                        Toggle::make('showrunner_comp_approval_enabled')
+                            ->label('Showrunners approve comps at their own event')
+                            ->helperText(__('Where a desk login needs a Manager\'s PIN to comp (Users page), the event\'s own showrunner can approve instead, with a desk PIN they set on My account. Their login must be linked to the member set as the event\'s showrunner. They can approve any active reason, but only at their own event, and never a Desk Undo. Comped entries don\'t count toward the showrunner\'s payout, and each comp records who approved it (Events → Attendance). Off by default.'))
                             ->required(),
                         Toggle::make('register_shifts_enabled')
                             ->label('Register shift tracking enabled')

@@ -76,7 +76,7 @@ All are Manager+ unless noted. In the left nav they share one entry, **Club setu
 
 | Screen | What it's for |
 |---|---|
-| **Users** | Staff accounts and their role. Password strength is enforced; you can't lock yourself or the last Owner out. "Require password change at next login" forces a user to set a new password before doing anything else in the panel. For a Door login, **Comp entry at the desk** picks which comp reasons they may use: *Door-allowed reasons only* (the default), *Any reason, with a Manager's PIN* (any other reason needs a Manager to pick their name and type their desk PIN at the desk, and the visit records who approved), or *Any reason*. **Desk Undo for any member** lets a Door login undo like a Manager (any member tonight, past the undo window, voiding a paid check-in included): *Not allowed* (the default), *With a Manager's PIN*, or *Allowed*. Managers set their 4–6 digit desk PIN on **My account**; five wrong tries lock it for 15 minutes. |
+| **Users** | Staff accounts and their role. Password strength is enforced; you can't lock yourself or the last Owner out. "Require password change at next login" forces a user to set a new password before doing anything else in the panel. For a Door login, **Comp entry at the desk** picks which comp reasons they may use: *Door-allowed reasons only* (the default), *Any reason, with a Manager's PIN* (any other reason needs a Manager to pick their name and type their desk PIN at the desk, and the visit records who approved), or *Any reason*. **Desk Undo for any member** lets a Door login undo like a Manager (any member tonight, past the undo window, voiding a paid check-in included): *Not allowed* (the default), *With a Manager's PIN*, or *Allowed*. Managers set their 4–6 digit desk PIN on **My account**; five wrong tries lock it for 15 minutes. With the **Showrunners approve comps at their own event** feature flag on, an event's showrunner (a login linked to the member set as its showrunner) can also set a desk PIN and approve a comp at that event only, never a Desk Undo. |
 | **Feature Flags** | Turn optional features on/off — see below. |
 | **Membership Settings** | The operational tunables — see below. |
 | **Role Labels** | Per-role display-name aliases — see "Roles" above. |
@@ -203,6 +203,7 @@ Turning a feature **on** sends whoever saved it a notification (the bell) for ea
 | Vouchers | No Vouchers resource and no voucher redemption at check-in. |
 | Event Add-Ons | No Add-Ons resource and no add-on selection at check-in. |
 | Showrunner comp requests | No Showrunner Comp Requests page or Comp Requests tab on Events. |
+| Showrunners approve comps at their own event | *(default off)* Only a Manager's PIN approves a comp for a Door login set to *Any reason, with a Manager's PIN*. When on, the event's own showrunner (a login linked to the member set as its showrunner) can also set a desk PIN on My account and approve a comp at that event, any active reason, never a Desk Undo. Comped entries don't count toward their payout. |
 | Manager & Owner subscription perk | No monthly free-subscription grant from the Subscriptions list. |
 | Suspensions | No "Suspended until" date on a banned member — permanent bans only. |
 | Pool | No pool fee on events, Pool subscriptions, or pool day passes for anything newly created (existing pool coverage is untouched). |
