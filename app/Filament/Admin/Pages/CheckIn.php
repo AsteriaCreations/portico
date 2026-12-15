@@ -11,6 +11,7 @@ use App\Filament\Concerns\CapturesMemberIdentity;
 use App\Filament\Concerns\CorrectsPaymentMethodAtDesk;
 use App\Filament\Concerns\ManagesCashBox;
 use App\Filament\Concerns\MarksArrivals;
+use App\Filament\Concerns\PractisesCashBox;
 use App\Filament\Concerns\RefundsVisitsAtDesk;
 use App\Filament\Concerns\RenamesMemberUsername;
 use App\Filament\Concerns\SellsSubscriptionsAtDesk;
@@ -84,6 +85,7 @@ class CheckIn extends Page implements HasTable
     use InteractsWithTable;
     use ManagesCashBox;
     use MarksArrivals;
+    use PractisesCashBox;
     use RefundsVisitsAtDesk;
     use RenamesMemberUsername;
     use SellsSubscriptionsAtDesk;
@@ -229,6 +231,7 @@ class CheckIn extends Page implements HasTable
                 ->action(function (): void {
                     $this->trainingMode = ! $this->trainingMode;
                     session(['checkin.training_mode' => $this->trainingMode]);
+                    session()->forget('checkin.practice_box');
                     app(TrainingMode::class)->showsExamples = $this->trainingMode;
 
                     $examples = $this->trainingMode ? app(TrainingExampleEvents::class)->refresh(auth()->user()) : null;
@@ -1185,8 +1188,14 @@ class CheckIn extends Page implements HasTable
     // Register-scoped, not per-user: any Door+ staff member sees and can act
     // on whichever shift is open on the selected register, not only the one
     // who opened it — a physical cashbox is shared across a shift's staff.
+    // Null in training mode: practice uses its own session-only box
+    // (PractisesCashBox), so the real one is never shown or offered there.
     public function getOpenShift(): ?RegisterShift
     {
+        if ($this->trainingMode) {
+            return null;
+        }
+
         $register = $this->getCurrentRegister();
 
         return $register ? app(RegisterShiftService::class)->currentOpenShift($register) : null;
@@ -1204,7 +1213,7 @@ class CheckIn extends Page implements HasTable
      */
     private function paymentMethodOptions(?RegisterShift $openShift): array
     {
-        if ($openShift) {
+        if ($openShift || $this->practiceBox() !== null) {
             return PaymentMethod::deskOptions();
         }
 
@@ -1221,6 +1230,7 @@ class CheckIn extends Page implements HasTable
     private function paymentMethodHelperText(?RegisterShift $openShift, ?string $code): ?string
     {
         $noBoxNote = ! $openShift
+            && $this->practiceBox() === null
             && MembershipSetting::current()->register_shifts_enabled
             && collect(PaymentMethod::deskOptions())->keys()->intersect(PaymentMethod::cashCodes())->isNotEmpty()
                 ? __('No box is open on this register, so cash isn\'t offered. Open the box to take cash, or pick another method.')
@@ -1402,6 +1412,8 @@ class CheckIn extends Page implements HasTable
                 && $this->getLiveDueTotal() <= 0)
             ->action(function (array $data): void {
                 if ($this->haltForTraining(__('Practice check-in complete — :amount would have been charged. Nothing was saved.', ['amount' => $this->formatCurrency($this->getLiveDueTotal())]))) {
+                    $this->notePracticeCash($data['payment_method'] ?? null, $this->getLiveDueTotal() + PaymentMethod::feeFor($data['payment_method'] ?? null));
+
                     return;
                 }
 

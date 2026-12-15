@@ -232,6 +232,10 @@ trait SellsSubscriptionsAtDesk
             ])
             ->action(function (array $data) use ($dayPasses): void {
                 if ($this->haltForTraining(__('Practice: day pass simulated.'))) {
+                    $event = Event::find($data['event_id']);
+                    $price = $event ? AddOn::find($data['add_on_id'])?->priceFor($event) : null;
+                    $this->notePracticeCash($data['payment_method'], (float) $price + PaymentMethod::feeFor($data['payment_method']));
+
                     return;
                 }
 

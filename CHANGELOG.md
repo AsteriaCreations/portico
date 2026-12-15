@@ -12,6 +12,12 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Practice cash box in training mode.** Training mode used to offer no cash at all unless a real box
+  was open, and Open Box only showed "simulated", so trainees could never practise taking cash. Training
+  mode now has its own practice box: open it, take cash, record drops and other payments, and close it
+  with a count that says over or short. It's kept for the session only, nothing is saved, and the
+  register's real box is neither shown nor touched while training.
+
 - **Training mode has practice people.** Alongside the practice events, training mode now has
   made-up members named "Practice: …" for every situation at the door. Six are already checked in to
   the main practice event, so the checked-in list shows every icon: a subscriber, someone who bought

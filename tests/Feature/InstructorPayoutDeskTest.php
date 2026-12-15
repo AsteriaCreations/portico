@@ -215,7 +215,8 @@ test('paying needs an open box, and training mode or the flag being off writes n
     Livewire::test(CheckIn::class)
         ->set('registerId', $this->register->id)
         ->callAction('toggleTrainingMode')
-        ->callAction('payInstructor', data: ['event_id' => $this->yoga->id, 'amount' => 40]);
+        // Training mode practises on its own box, so the real one's payout is hidden.
+        ->assertActionHidden('payInstructor');
 
     expect(InstructorPayout::count())->toBe(0);
 
