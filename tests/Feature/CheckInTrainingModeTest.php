@@ -288,3 +288,19 @@ test('the toggle says what it will do and asks to confirm only on the way in', f
     expect($reloaded->instance()->trainingMode)->toBeFalse()
         ->and($reloaded->instance()->getAction('toggleTrainingMode')->isConfirmationRequired())->toBeTrue();
 });
+
+test('clicking Exit training mode leaves at once, without the Enter dialog', function () {
+    session(['checkin.training_mode' => true]);
+
+    // mountAction() is what a click does: with a modal it only opens it,
+    // without one it runs the action straight away.
+    $desk = Livewire::test(CheckIn::class)->mountAction('toggleTrainingMode');
+
+    expect($desk->instance()->trainingMode)->toBeFalse()
+        ->and(session('checkin.training_mode'))->toBeFalse();
+
+    // Entering still asks first: the click only opens the dialog.
+    $desk->mountAction('toggleTrainingMode')->assertActionMounted('toggleTrainingMode');
+
+    expect($desk->instance()->trainingMode)->toBeFalse();
+});
