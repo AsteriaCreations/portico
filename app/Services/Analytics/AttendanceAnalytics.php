@@ -65,6 +65,7 @@ class AttendanceAnalytics
         $query = DB::table('attendance')
             ->join('events', 'events.id', '=', 'attendance.event_id')
             ->join('event_types', 'event_types.id', '=', 'events.event_type_id')
+            ->where('attendance.is_training_example', false)
             ->whereNotNull('attendance.checked_in_at')
             ->groupBy('event_types.id', 'event_types.name', 'event_types.sort_order')
             ->orderBy('event_types.sort_order')
@@ -81,6 +82,7 @@ class AttendanceAnalytics
         $query = DB::table('attendance')
             ->join('members', 'members.id', '=', 'attendance.member_id')
             ->join('categories', 'categories.id', '=', 'members.category_id')
+            ->where('attendance.is_training_example', false)
             ->groupBy('categories.id', 'categories.name', 'categories.sort_order')
             ->orderBy('categories.sort_order')
             ->selectRaw('categories.name as name, COUNT(*) as visits, SUM(attendance.amount_paid) as revenue');
@@ -99,6 +101,7 @@ class AttendanceAnalytics
     {
         $query = DB::table('attendance')
             ->join('comp_reasons', 'comp_reasons.id', '=', 'attendance.comp_reason_id')
+            ->where('attendance.is_training_example', false)
             ->where('attendance.entry_covered_by', EntryCoverageSource::EventComp->value)
             ->groupBy('comp_reasons.id', 'comp_reasons.name', 'comp_reasons.sort_order')
             ->orderBy('comp_reasons.sort_order')
@@ -121,6 +124,7 @@ class AttendanceAnalytics
     {
         $query = DB::table('attendance_add_ons')
             ->join('attendance', 'attendance.id', '=', 'attendance_add_ons.attendance_id')
+            ->where('attendance.is_training_example', false)
             ->whereNotNull('attendance.checked_in_at')
             ->groupBy('attendance_add_ons.name')
             ->orderBy('attendance_add_ons.name')

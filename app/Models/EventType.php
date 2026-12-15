@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TrainingExampleScope;
 use App\Services\TrainingExampleEvents;
 use Database\Factories\EventTypeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,7 +25,9 @@ class EventType extends Model
     protected static function booted(): void
     {
         static::deleting(function (EventType $type): void {
-            TrainingExampleEvents::examples()->where('event_type_id', $type->id)->get()->each->delete();
+            $examples = TrainingExampleEvents::examples()->where('event_type_id', $type->id)->pluck('id');
+            Attendance::withoutGlobalScope(TrainingExampleScope::class)->whereIn('event_id', $examples)->delete();
+            TrainingExampleEvents::examples()->whereKey($examples)->get()->each->delete();
         });
     }
 

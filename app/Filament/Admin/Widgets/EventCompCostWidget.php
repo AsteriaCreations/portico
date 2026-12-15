@@ -49,6 +49,7 @@ class EventCompCostWidget extends Widget
         $rows = DB::table('attendance')
             ->join('comp_reasons', 'comp_reasons.id', '=', 'attendance.comp_reason_id')
             ->where('attendance.event_id', $this->record->id)
+            ->where('attendance.is_training_example', false)
             ->whereNotNull('attendance.checked_in_at')
             ->where('attendance.entry_covered_by', EntryCoverageSource::EventComp->value)
             ->groupBy('comp_reasons.id', 'comp_reasons.name', 'comp_reasons.sort_order')

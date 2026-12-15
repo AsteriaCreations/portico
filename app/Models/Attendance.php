@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Enums\EntryCoverageSource;
+use App\Models\Scopes\TrainingExampleScope;
 use Carbon\Carbon;
 use Database\Factories\AttendanceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+#[ScopedBy([TrainingExampleScope::class])]
 #[Fillable([
     'member_id', 'event_id', 'checked_in_by', 'checked_in_at', 'departed_at',
     'entry_fee', 'price_band_id', 'price_band_name', 'entry_coverage', 'entry_covered_by', 'comp_reason_id', 'comp_approved_by',

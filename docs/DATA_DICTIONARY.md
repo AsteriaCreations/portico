@@ -71,6 +71,7 @@ One row per person who has ever been recorded: members, prospectives and guests.
 
 | Column | Meaning |
 |---|---|
+| `is_training_example` | True for a made-up "Practice: …" member of the Check-In Desk's training mode (username `practice.…`). The app hides them everywhere else. **Leave them out:** `WHERE is_training_example = 0` (`analyst_members` already does). |
 | `member_number` | Club-facing number, assigned by the system. Unique, can be null for old imports. |
 | `username` | Unique handle. Can be renamed; history is in `member_username_changes`. |
 | `preferred_name`, `first_name`, `last_name`, `email` | Identity (**personal data**). A Prospective may have only a username. |
@@ -128,6 +129,7 @@ table.**
 
 | Column | Meaning |
 |---|---|
+| `is_training_example` | True for a practice visit by a training-mode example member on a practice event, rebuilt each time someone enters training mode. Never real money. **Leave them out:** `WHERE is_training_example = 0` (`analyst_attendance` already does). |
 | `checked_in_at` | When they arrived. **NULL = prepaid or comp-listed but not (yet) arrived.** Filter `checked_in_at IS NOT NULL` for "attended". |
 | `departed_at` | When staff recorded them leaving (not always recorded). |
 | `entry_fee` | The event's entry fee at the time, or the price tier's price on a tiered event. |
@@ -185,6 +187,7 @@ One row per member per subscription per covered month.
 
 | Column | Meaning |
 |---|---|
+| `is_training_example` | True for a training-mode example member's practice subscription. Never real money. **Leave them out:** `WHERE is_training_example = 0`. |
 | `add_on_id` | Which subscription: the `add_ons` row with `kind = 'entry'` is the **Regular (entry)** subscription; others (e.g. Pool) are add-on subscriptions. |
 | `covered_month` | First day of the month it covers (ground rule 3). A multi-month bundle is one row per month. |
 | `amount_paid` | Money taken for this month; a bundle's price is split across its rows. |
@@ -454,6 +457,8 @@ only through a view of their safe columns, where `SELECT *` works:
 | `membership_settings` | `analyst_membership_settings` |
 | `private_rental_payments` | `analyst_private_rental_payments` |
 
-The columns each view keeps are listed in `docs/DEPLOYMENT.md` §4a. Join the views exactly as
+The columns each view keeps are listed in `docs/DEPLOYMENT.md` §4a. `analyst_members` and
+`analyst_attendance` also leave out the training mode's practice rows (`is_training_example`);
+a table read directly, such as `subscriptions`, still has them, so filter it yourself. Join the views exactly as
 you would the tables (`analyst_attendance.member_id = analyst_members.id`). Most other tables
 are open to that account whole; §4a lists the few it can't see at all.

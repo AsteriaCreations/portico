@@ -4,9 +4,11 @@ namespace App\Models;
 
 use App\Enums\AddOnKind;
 use App\Enums\WatchlistReviewDecision;
+use App\Models\Scopes\TrainingExampleScope;
 use Carbon\CarbonInterface;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
+#[ScopedBy([TrainingExampleScope::class])]
 #[Fillable([
     'member_number', 'username', 'preferred_name', 'first_name', 'last_name', 'email', 'email_opt_in',
     'category_id', 'sponsor_id', 'date_vetted', 'prior_visits', 'dob', 'is_active', 'subscription_eligible',
