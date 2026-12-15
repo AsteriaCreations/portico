@@ -219,7 +219,10 @@ class CheckIn extends Page implements HasTable
                 ->icon(Heroicon::OutlinedAcademicCap)
                 ->color(fn (): string => $this->trainingMode ? 'warning' : 'gray')
                 // Confirm only when switching it on — leaving it is always safe.
+                // requiresConfirmation(false) alone isn't enough: Filament opens a
+                // modal whenever a custom heading or description is set, so hide it.
                 ->requiresConfirmation(fn (): bool => ! $this->trainingMode)
+                ->modalHidden(fn (): bool => $this->trainingMode)
                 ->modalHeading(__('Enter training mode'))
                 ->modalDescription(__('While training mode is on, nothing you do on this page is saved — it is for practice only. The Event picker offers practice copies of recent events instead of tonight\'s.'))
                 ->modalSubmitActionLabel(__('Enter training mode'))

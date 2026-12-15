@@ -186,6 +186,10 @@ releases below could carry small breaking changes in a minor release.
 
 ### Fixed
 
+- **Exit training mode leaves straight away.** Clicking it still opened the "Enter training mode"
+  dialog after the earlier fix, because the dialog's own heading and text kept it showing. It is now
+  hidden while training mode is on.
+
 - **The training mode button says the right thing.** Right after turning training mode on, the
   Check-In Desk's button still read "Enter training mode", and clicking "Exit training mode" asked to
   confirm *entering* it. The label, colour and confirmation now follow the current state. The training
