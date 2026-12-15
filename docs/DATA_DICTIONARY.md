@@ -106,6 +106,7 @@ One row per event night. Several events can share a date.
 | `comped_entry_fee` | What comped categories (Owner, Manager, Emeritus, Staff) pay for entry at this event. Blank = free. Their attendance rows still say `entry_covered_by = 'comp'`, with `entry_coverage` below `entry_fee`. |
 | `door_prepay_enabled` | Desk may sell it before the night. |
 | `subscriptions_apply` | Whether subscriptions cover this event. False = subscribers pay full entry and add-on prices (their rows say `entry_covered_by = 'none'`). Default true. |
+| `is_training_example` | True for a "Practice: …" copy the Check-In Desk's training mode makes of the latest real event of each type. Never has attendance (training mode saves nothing); the app hides these rows everywhere else. **Leave them out of any count of events:** `WHERE is_training_example = 0`. |
 | `showrunner_id`, `host_id` | → `members`. Host gets in free automatically. |
 | `comp_list_due_at` | Reminder date only. |
 | `archived_at`, `archived_by` | Archived events are hidden from the desk but remain in history. Usually keep them in reports. |

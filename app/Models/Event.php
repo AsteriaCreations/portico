@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TrainingExampleScope;
 use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
+#[ScopedBy([TrainingExampleScope::class])]
 #[Fillable(['event_date', 'starts_at', 'ends_at', 'checkin_closes_at', 'ended_notification_sent_at', 'comp_list_due_at', 'name', 'event_type_id', 'entry_fee', 'comped_entry_fee', 'pool_fee', 'workday_voucher_amount', 'workday_min_hours', 'door_prepay_enabled', 'subscriptions_apply', 'showrunner_id', 'host_id', 'notes', 'created_by'])]
 class Event extends Model
 {
@@ -47,6 +50,7 @@ class Event extends Model
             'workday_min_hours' => 'decimal:2',
             'door_prepay_enabled' => 'boolean',
             'subscriptions_apply' => 'boolean',
+            'is_training_example' => 'boolean',
             'archived_at' => 'datetime',
         ];
     }
