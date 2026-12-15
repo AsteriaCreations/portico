@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Scopes\TrainingExampleScope;
 use Database\Factories\SubscriptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+#[ScopedBy([TrainingExampleScope::class])]
 #[Fillable(['member_id', 'add_on_id', 'covered_month', 'amount_paid', 'voucher_coverage', 'paid_on', 'recorded_by', 'comp_source', 'notes', 'payment_method', 'register_shift_id'])]
 class Subscription extends Model
 {

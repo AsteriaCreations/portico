@@ -81,8 +81,8 @@ class RevenueAnalytics
     public function byPaymentMethod(AnalyticsPeriod $period): Collection
     {
         $sources = [
-            [$period->constrain(DB::table('attendance'), 'checked_in_at'), 'amount_paid'],
-            [$period->constrainDate(DB::table('subscriptions'), 'paid_on'), 'amount_paid'],
+            [$period->constrain(DB::table('attendance')->where('is_training_example', false), 'checked_in_at'), 'amount_paid'],
+            [$period->constrainDate(DB::table('subscriptions')->where('is_training_example', false), 'paid_on'), 'amount_paid'],
             [$period->constrain(DB::table('private_rental_payments'), 'created_at'), 'amount'],
             [$period->constrain(DB::table('miscellaneous_payments'), 'created_at'), 'amount'],
             [$period->constrain(DB::table('add_on_day_passes'), 'created_at'), 'amount_paid'],

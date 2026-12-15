@@ -33,6 +33,7 @@ class MembershipAnalytics
         return DB::table('members')
             ->join('categories', 'categories.id', '=', 'members.category_id')
             ->where('members.is_active', true)
+            ->where('members.is_training_example', false)
             ->groupBy('categories.id', 'categories.name', 'categories.sort_order')
             ->orderBy('categories.sort_order')
             ->selectRaw('categories.id as id, categories.name as name, COUNT(*) as members')

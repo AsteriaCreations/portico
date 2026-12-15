@@ -242,6 +242,7 @@ class DoorFlowAnalytics
         return $this->visits[$key] ??= $period->constrainDate(DB::table('attendance'), 'events.event_date')
             ->join('events', 'events.id', '=', 'attendance.event_id')
             ->leftJoin('users', 'users.id', '=', 'attendance.checked_in_by')
+            ->where('attendance.is_training_example', false)
             ->whereNotNull('attendance.checked_in_at')
             ->whereDate('events.event_date', '<=', today())
             ->get([

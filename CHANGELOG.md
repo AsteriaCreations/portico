@@ -12,6 +12,19 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Training mode has practice people.** Alongside the practice events, training mode now has
+  made-up members named "Practice: …" for every situation at the door. Six are already checked in to
+  the main practice event, so the checked-in list shows every icon: a subscriber, someone who bought
+  a subscription that visit, a first visit, a guest with their sponsor, someone on the watchlist,
+  someone recently off it, and cash and card payments. The rest wait to be checked in: pays at the door,
+  can buy a subscription, a subscriber with nothing to pay, under the alcohol age, under age, on the
+  watchlist, banned, suspended, deceased, a new sign-up missing details, missing paperwork, a comped
+  category, paid ahead, and the event's host. Search "Practice" at the desk to find them. They,
+  their visits and their subscriptions are hidden everywhere outside training mode: member lists,
+  reports, analytics, capacity, and the analyst views. Needs `migrate` (`is_training_example` on
+  `members`, `attendance`, `subscriptions`; recreates `analyst_members` and `analyst_attendance`).
+  Analysts reading `subscriptions` directly should add `WHERE is_training_example = 0`.
+
 - **Training mode practises on example events.** In training mode the Check-In Desk's Event picker
   offers "Practice: …" copies of the latest real event of each event type (same fees, price tiers and
   add-ons, open for check-in now) instead of tonight's events, so a trainee can't confuse practice

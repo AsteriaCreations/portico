@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\EventPriceBand;
 use App\Models\Scopes\TrainingExampleScope;
@@ -11,7 +12,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The example events the Check-In Desk's training mode practises on: one
+ * The example events the Check-In Desk's training mode practises on, and
+ * (through TrainingExampleMembers) the made-up members checked in to them: one
  * "Practice: ..." copy of the latest real event of each event type, with its
  * fees, price tiers and add-ons, open for check-in right now. Refreshed each
  * time the desk enters or reloads training mode, so prices follow the real
@@ -39,7 +41,11 @@ class TrainingExampleEvents
      */
     public function refresh(User $by): Collection
     {
-        return DB::transaction(function () use ($by): Collection {
+        $examples = DB::transaction(function () use ($by): Collection {
+            // The practice visits point at these events; the members'
+            // refresh below makes them again.
+            Attendance::withoutGlobalScope(TrainingExampleScope::class)->where('is_training_example', true)->delete();
+
             $examples = static::examples()->orderBy('id')->get();
             $kept = [];
 
@@ -57,6 +63,26 @@ class TrainingExampleEvents
 
             return static::examples()->orderBy('name')->get();
         });
+
+        app(TrainingExampleMembers::class)->refresh($by);
+
+        return $examples->each->refresh();
+    }
+
+    /**
+     * The example the practice members are checked in to: the copy of the
+     * latest real event of all.
+     */
+    public static function main(): ?Event
+    {
+        $latest = Event::withoutGlobalScope(TrainingExampleScope::class)
+            ->where('is_training_example', false)
+            ->excludingPrivateRentals()
+            ->whereDate('event_date', '<=', today()->addDays(30))
+            ->orderByDesc('id')
+            ->first();
+
+        return $latest ? static::examples()->where('event_type_id', $latest->event_type_id)->first() : null;
     }
 
     /**

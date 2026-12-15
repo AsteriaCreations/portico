@@ -158,6 +158,7 @@ class SubscriptionAnalytics
 
         DB::table('subscriptions')
             ->where('add_on_id', AddOn::entry()->id)
+            ->where('is_training_example', false)
             ->orderBy('id')
             ->select(['id', 'member_id', 'covered_month'])
             ->chunkById(5000, function ($subscriptions) use (&$byMonth): void {

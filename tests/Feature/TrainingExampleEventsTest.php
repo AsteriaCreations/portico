@@ -101,7 +101,7 @@ test('a practice check-in on an example event saves nothing', function () {
         ->callAction('checkIn', data: ['payment_method' => 'comp', 'checked_in_at' => now()])
         ->assertHasNoActionErrors();
 
-    expect(Attendance::count())->toBe(0);
+    expect(Attendance::where('member_id', $member->id)->exists())->toBeFalse();
 });
 
 test('a refresh updates each example in place and follows the real events', function () {

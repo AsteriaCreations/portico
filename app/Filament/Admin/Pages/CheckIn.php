@@ -173,7 +173,7 @@ class CheckIn extends Page implements HasTable
      */
     public function boot(): void
     {
-        app(TrainingMode::class)->showsExampleEvents = (bool) session('checkin.training_mode', false);
+        app(TrainingMode::class)->showsExamples = (bool) session('checkin.training_mode', false);
     }
 
     public function mount(): void
@@ -222,7 +222,7 @@ class CheckIn extends Page implements HasTable
                 ->action(function (): void {
                     $this->trainingMode = ! $this->trainingMode;
                     session(['checkin.training_mode' => $this->trainingMode]);
-                    app(TrainingMode::class)->showsExampleEvents = $this->trainingMode;
+                    app(TrainingMode::class)->showsExamples = $this->trainingMode;
 
                     $examples = $this->trainingMode ? app(TrainingExampleEvents::class)->refresh(auth()->user()) : null;
 
@@ -238,7 +238,7 @@ class CheckIn extends Page implements HasTable
                         $notification->title(__('Training mode on — nothing will be saved'))->warning()
                             ->body($examples->isEmpty()
                                 ? __('There are no practice events yet: they are copied from real events, so an Admin needs to create one first.')
-                                : __('Pick one of the practice events (:names). Tonight\'s real events come back when you exit training mode.', ['names' => $examples->pluck('name')->join(', ')]));
+                                : __('Pick one of the practice events (:names). Practice people, named "Practice: …", are already checked in to :main, and more are waiting: search "Practice". Tonight\'s real events come back when you exit training mode.', ['names' => $examples->pluck('name')->join(', '), 'main' => TrainingExampleEvents::main()?->name ?? $examples->first()->name]));
                     } else {
                         $notification->title(__('Training mode off — check-ins are live again'))->success();
                     }
@@ -1689,7 +1689,7 @@ class CheckIn extends Page implements HasTable
         // In training mode only the examples, which never take prepayments.
         return Event::query()
             ->whereNull('archived_at')
-            ->where('is_training_example', app(TrainingMode::class)->showsExampleEvents)
+            ->where('is_training_example', app(TrainingMode::class)->showsExamples)
             ->where(fn (Builder $query) => $query
                 ->whereIn('id', static::currentEventQuery()->select('id'))
                 ->orWhere(fn (Builder $prepay) => $prepay
@@ -1704,7 +1704,7 @@ class CheckIn extends Page implements HasTable
      */
     protected static function currentEventQuery(): Builder
     {
-        return Event::currentQuery()->where('is_training_example', app(TrainingMode::class)->showsExampleEvents);
+        return Event::currentQuery()->where('is_training_example', app(TrainingMode::class)->showsExamples);
     }
 
     protected static function eventLabel(Event $event): string

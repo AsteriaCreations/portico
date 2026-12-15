@@ -3,6 +3,7 @@
 use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\PaymentMethod;
+use App\Support\TrainingMode;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -14,6 +15,15 @@ use Livewire\Component;
 new class extends Component
 {
     public int $eventId;
+
+    /**
+     * Its own request, so it reads the desk's training mode itself: in it,
+     * the practice event and its made-up checked-in people show.
+     */
+    public function boot(): void
+    {
+        app(TrainingMode::class)->showsExamples = (bool) session('checkin.training_mode', false);
+    }
 
     #[Computed]
     public function event(): Event
