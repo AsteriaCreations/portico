@@ -210,12 +210,16 @@ class CheckIn extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            // Closures, read when the button is drawn: header actions are
+            // built before Livewire restores $trainingMode on a click, so a
+            // plain value said "Enter" (and asked to confirm entering) while
+            // training mode was already on.
             Action::make('toggleTrainingMode')
-                ->label($this->trainingMode ? __('Exit training mode') : __('Enter training mode'))
+                ->label(fn (): string => $this->trainingMode ? __('Exit training mode') : __('Enter training mode'))
                 ->icon(Heroicon::OutlinedAcademicCap)
-                ->color($this->trainingMode ? 'warning' : 'gray')
+                ->color(fn (): string => $this->trainingMode ? 'warning' : 'gray')
                 // Confirm only when switching it on — leaving it is always safe.
-                ->requiresConfirmation(! $this->trainingMode)
+                ->requiresConfirmation(fn (): bool => ! $this->trainingMode)
                 ->modalHeading(__('Enter training mode'))
                 ->modalDescription(__('While training mode is on, nothing you do on this page is saved — it is for practice only. The Event picker offers practice copies of recent events instead of tonight\'s.'))
                 ->modalSubmitActionLabel(__('Enter training mode'))

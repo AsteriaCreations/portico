@@ -186,6 +186,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Fixed
 
+- **The training mode button says the right thing.** Right after turning training mode on, the
+  Check-In Desk's button still read "Enter training mode", and clicking "Exit training mode" asked to
+  confirm *entering* it. The label, colour and confirmation now follow the current state. The training
+  banner now points to the "Practice: …" events and people instead of saying nothing shows on the roster.
+
 - **The nightly backup no longer fails after writing the backup.** With the emergency roster on, a
   club of a few thousand members ran PHP out of memory (the default 128 MB) while writing the roster,
   after the `.sql.gz` was already safely written. That crash couldn't be caught, so the whole job

@@ -40,7 +40,7 @@
                 {{ __('Training mode — practice freely. Nothing you do here is saved.') }}
             </p>
             <p class="mt-1 text-sm" style="opacity: .75;">
-                {!! __('The screen behaves exactly as normal — status line, Due total, confirmations — but no records are created, so nothing appears on the roster afterward. Use the <strong>Exit training mode</strong> button above for real check-ins.') !!}
+                {!! __('Practise on the "Practice: …" events and people: search "Practice" for someone to check in. Some are already on the checked-in list so you can see every icon. The screen behaves exactly as normal — status line, Due total, confirmations — but nothing you do is saved. Use the <strong>Exit training mode</strong> button above for real check-ins.') !!}
             </p>
         </div>
     @endif
