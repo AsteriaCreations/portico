@@ -15,6 +15,8 @@ use Throwable;
 #[Description('Dump the database to the configured backup folder and prune old daily dumps.')]
 class BackupDatabase extends Command
 {
+    private const ROSTER_MEMORY_LIMIT = '512M';
+
     /**
      * Execute the console command.
      */
@@ -72,6 +74,10 @@ class BackupDatabase extends Command
             gzwrite($gzip, $result->output());
             gzclose($gzip);
 
+            // The whole dump sits in memory until now; let it go before the
+            // emergency roster needs the room.
+            unset($result);
+
             $this->info("Wrote {$dailyPath}");
 
             if ($today->isLastOfMonth()) {
@@ -92,9 +98,12 @@ class BackupDatabase extends Command
             }
         }
 
-        $this->writeEmergencyRoster();
-
+        // Recorded before the roster: the backup is on disk, and running out
+        // of memory there (a fatal error no catch can stop) must never mark
+        // a good backup failed.
         CommandRun::recordSuccess('backup:database');
+
+        $this->writeEmergencyRoster();
 
         return self::SUCCESS;
     }
@@ -108,6 +117,13 @@ class BackupDatabase extends Command
     {
         if (! config('backup.emergency_roster')) {
             return;
+        }
+
+        // Every member at once in one sheet: more than PHP's default 128 MB
+        // on a club of a few thousand. Never lowers a higher limit.
+        $limit = ini_get('memory_limit');
+        if ($limit !== '-1' && ini_parse_quantity($limit) < ini_parse_quantity(self::ROSTER_MEMORY_LIMIT)) {
+            ini_set('memory_limit', self::ROSTER_MEMORY_LIMIT);
         }
 
         try {

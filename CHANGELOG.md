@@ -186,6 +186,12 @@ releases below could carry small breaking changes in a minor release.
 
 ### Fixed
 
+- **The nightly backup no longer fails after writing the backup.** With the emergency roster on, a
+  club of a few thousand members ran PHP out of memory (the default 128 MB) while writing the roster,
+  after the `.sql.gz` was already safely written. That crash couldn't be caught, so the whole job
+  reported failure. Now the backup is recorded as a success before the roster runs. The dump output is
+  freed first, the roster step gets up to 512 MB, and the roster loads only the columns it prints.
+
 - **My account's desk PIN hint now mentions Desk Undo.** The hint under *Desk approval PIN* said it
   approved only comps; since per-person Desk Undo access it approves those undos too.
 
