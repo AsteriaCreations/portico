@@ -3,7 +3,9 @@
 namespace App\Observers;
 
 use App\Enums\Role;
+use App\Enums\UserAccessField;
 use App\Models\User;
+use App\Models\UserAccessChange;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -36,6 +38,62 @@ class UserObserver
             $user,
             __('The last active Owner can’t be demoted or deactivated. Promote another Owner first.'),
         );
+    }
+
+    /**
+     * A new account's role, plus any access it starts with beyond the
+     * defaults, so "who gave this person that, and when?" has an answer
+     * from the first day.
+     */
+    public function created(User $user): void
+    {
+        foreach (UserAccessField::cases() as $field) {
+            $value = UserAccessField::storedValue($user->getAttribute($field->value));
+
+            // Null = not set, so the column default applies.
+            if ($value !== null && $value !== $field->defaultValue()) {
+                $this->logAccessChange($user, $field, null, $value);
+            }
+        }
+    }
+
+    /**
+     * One user_access_changes row per access field this save changed.
+     * Runs after the guards in updating(), so a refused change logs nothing.
+     */
+    public function updated(User $user): void
+    {
+        foreach (UserAccessField::cases() as $field) {
+            if (! $user->wasChanged($field->value)) {
+                continue;
+            }
+
+            $old = UserAccessField::storedValue($user->getOriginal($field->value));
+            $new = UserAccessField::storedValue($user->getAttribute($field->value));
+
+            if ($old !== $new) {
+                $this->logAccessChange($user, $field, $old, $new);
+            }
+        }
+    }
+
+    /**
+     * Console writes (seeders, data:reset, the roster import) have nobody to
+     * attribute the row to and write none, as with the other ledgers.
+     */
+    private function logAccessChange(User $user, UserAccessField $field, ?string $old, ?string $new): void
+    {
+        if (! auth()->check()) {
+            return;
+        }
+
+        UserAccessChange::create([
+            'user_id' => $user->id,
+            'field' => $field,
+            'old_value' => $old,
+            'new_value' => $new,
+            'changed_by' => auth()->id(),
+        ]);
     }
 
     public function deleting(User $user): void

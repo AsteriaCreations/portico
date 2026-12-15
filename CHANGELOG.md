@@ -12,6 +12,13 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Access change log on each staff login.** A user's page (Users, Admin+) gains an **Access change
+  log** tab: every change to the login's role, *Comp entry at the desk*, *Desk Undo for any member* or
+  *Active* switch, from what to what, who made it and when, including the role and any non-default
+  access an account was created with. Append-only, like the other audit trails; console writes
+  (seeders, `data:reset`) log nothing, and `data:reset` keeps the log. Needs `migrate`
+  (`user_access_changes`).
+
 - **Desk Undo for any member, per person.** On the Users page, an Admin+ picks each Door login's
   **Desk Undo for any member**: *Not allowed* (the default, so upgrading changes nothing), *With a
   Manager's PIN*, or *Allowed*. Granted, the login undoes like a Manager: any member checked in tonight,

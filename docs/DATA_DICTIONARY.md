@@ -26,7 +26,7 @@ disagree, the migration wins, and this page needs fixing.
    `ban_exceptions`, `member_status_changes`, `member_username_changes`,
    `attendance_behavior_notes`, `behavior_note_retractions`, `miscellaneous_payments`, `add_on_day_passes`,
    `attendance_add_ons`, `attendance_discounts`, `member_paperwork`, `watchlist_reviews`, `payment_corrections`,
-   `payment_method_corrections`, `visit_removals`, `desk_undos`, `instructor_payouts`, `register_drops`, `cash_exchanges`.
+   `payment_method_corrections`, `visit_removals`, `desk_undos`, `instructor_payouts`, `register_drops`, `cash_exchanges`, `user_access_changes`.
    The one exception: Desk Undo deletes an `add_on_day_passes` row sold by mistake (while its
    shift is open), keeping a full copy in `desk_undos.snapshot`.
 5. **Attendance rows are price snapshots.** Each row stores what was charged that night.
@@ -301,7 +301,7 @@ drawer, add those rows back (see recipe).
 `owner` (in increasing rank); `member_id` links a login to their member record. For a Door login,
 `desk_comp_access` (`door_allowed_only`, `with_approval`, `any_reason`) and `desk_undo_access`
 (`not_allowed`, `with_approval`, `allowed`) widen what it may do at the desk; `desk_pin` is a
-Manager's hashed approval PIN. `password`, `remember_token` and the framework tables
+Manager's hashed approval PIN. `user_access_changes` logs every change to a login's `role`, desk access or `active`: `field`, `old_value` → `new_value` (as stored on `users`; `old_value` null = the account's creation), `changed_by`. `password`, `remember_token` and the framework tables
 (`sessions`, `cache*`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`,
 `notifications`, `migrations`, `command_runs`) are not for reporting.
 
