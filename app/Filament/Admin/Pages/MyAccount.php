@@ -2,7 +2,6 @@
 
 namespace App\Filament\Admin\Pages;
 
-use App\Enums\Role;
 use App\Filament\Concerns\TranslatesPageLabels;
 use App\Models\Member;
 use App\Services\MemberSelfLinkNotifier;
@@ -84,8 +83,8 @@ class MyAccount extends Page
                     ->visible(fn (Get $get): bool => self::needsCurrentPassword($get))
                     ->dehydrated(false)
                     ->helperText(__('Needed to change your preferred email or desk PIN.')),
-                // Manager+ only: approving another login's comp at the desk
-                // (DeskApprovalService). Hashed; blank keeps the current one.
+                // Manager+, or a showrunner when they may approve comps at
+                // their own event (User::maySetDeskPin(), DeskApprovalService). Hashed; blank keeps the current one.
                 TextInput::make('desk_pin')
                     ->label('Desk approval PIN')
                     ->password()
@@ -97,8 +96,8 @@ class MyAccount extends Page
                     ->live(onBlur: true)
                     ->dehydrated(fn ($state): bool => filled($state))
                     ->helperText(fn (): string => auth()->user()->desk_pin !== null
-                        ? __("Set. Type a new one to change it. A Manager types this at the Check-In Desk to approve a comp or a Desk Undo that someone else can't do alone; never share it.")
-                        : __("4 to 6 digits. A Manager types this at the Check-In Desk to approve a comp or a Desk Undo that someone else can't do alone; never share it."))
+                        ? __("Set. Type a new one to change it. You type this at the Check-In Desk to approve something someone else can't do alone (a showrunner: a comp at their own event); never share it.")
+                        : __("4 to 6 digits. You type this at the Check-In Desk to approve something someone else can't do alone (a showrunner: a comp at their own event); never share it."))
                     ->visible(fn (): bool => self::mayApprove()),
                 TextInput::make('desk_pin_confirmation')
                     ->label('Confirm desk PIN')
@@ -187,7 +186,7 @@ class MyAccount extends Page
 
     private static function mayApprove(): bool
     {
-        return auth()->user()->role->atLeast(Role::Manager);
+        return auth()->user()->maySetDeskPin();
     }
 
     private static function contactEmailChanged(?string $contactEmail): bool
