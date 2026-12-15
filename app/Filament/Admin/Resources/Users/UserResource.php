@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Users;
 use App\Filament\Admin\Resources\Users\Pages\CreateUser;
 use App\Filament\Admin\Resources\Users\Pages\EditUser;
 use App\Filament\Admin\Resources\Users\Pages\ListUsers;
+use App\Filament\Admin\Resources\Users\RelationManagers\AccessChangesRelationManager;
 use App\Filament\Admin\Resources\Users\RelationManagers\BehaviorNotesWrittenRelationManager;
 use App\Filament\Admin\Resources\Users\Schemas\UserForm;
 use App\Filament\Admin\Resources\Users\Tables\UsersTable;
@@ -44,6 +45,7 @@ class UserResource extends Resource
     public static function getRelations(): array
     {
         return [
+            AccessChangesRelationManager::class,
             BehaviorNotesWrittenRelationManager::class,
         ];
     }

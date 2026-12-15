@@ -132,6 +132,15 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Every change to this login's role, desk access or Active switch, and
+     * who made it. Written by UserObserver; see AccessChangesRelationManager.
+     */
+    public function accessChanges(): HasMany
+    {
+        return $this->hasMany(UserAccessChange::class);
+    }
+
+    /**
      * Whether this login may comp an entry with $reason at the desk on its
      * own: Manager+ with any reason, Door with an active door-allowed reason
      * or, under "Any reason" (desk_comp_access), any active one. The

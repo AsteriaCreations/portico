@@ -80,6 +80,7 @@ class OperationalDataReset
      */
     public const KEPT_TABLES = [
         'users',
+        'user_access_changes',
         'password_reset_tokens',
         'sessions',
         'migrations',
