@@ -41,7 +41,9 @@ use App\Services\PriceBreakdown;
 use App\Services\PricingService;
 use App\Services\RegisterShiftService;
 use App\Services\SubscriptionBundleService;
+use App\Services\TrainingExampleEvents;
 use App\Support\Cents;
+use App\Support\TrainingMode;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -165,8 +167,25 @@ class CheckIn extends Page implements HasTable
         return auth()->user()->role->atLeast(Role::Door);
     }
 
+    /**
+     * Every request: in training mode this page sees the example events
+     * TrainingExampleScope hides everywhere else.
+     */
+    public function boot(): void
+    {
+        app(TrainingMode::class)->showsExampleEvents = (bool) session('checkin.training_mode', false);
+    }
+
     public function mount(): void
     {
+        $this->trainingMode = (bool) session('checkin.training_mode', false);
+
+        // Back on the page in training mode (a reload, the next day): the
+        // examples are re-dated to now and follow any price change.
+        if ($this->trainingMode) {
+            app(TrainingExampleEvents::class)->refresh(auth()->user());
+        }
+
         // ?member= (the Desk Undo screen's "Back to the desk" after voiding
         // a visit) starts the desk on that member, as if just picked.
         $member = Member::find(request()->integer('member') ?: null);
@@ -177,8 +196,6 @@ class CheckIn extends Page implements HasTable
         ]);
 
         $this->registerId = auth()->user()->default_register_id;
-
-        $this->trainingMode = (bool) session('checkin.training_mode', false);
     }
 
     /**
@@ -200,11 +217,14 @@ class CheckIn extends Page implements HasTable
                 // Confirm only when switching it on — leaving it is always safe.
                 ->requiresConfirmation(! $this->trainingMode)
                 ->modalHeading(__('Enter training mode'))
-                ->modalDescription(__('While training mode is on, nothing you do on this page is saved — it is for practice only.'))
+                ->modalDescription(__('While training mode is on, nothing you do on this page is saved — it is for practice only. The Event picker offers practice copies of recent events instead of tonight\'s.'))
                 ->modalSubmitActionLabel(__('Enter training mode'))
                 ->action(function (): void {
                     $this->trainingMode = ! $this->trainingMode;
                     session(['checkin.training_mode' => $this->trainingMode]);
+                    app(TrainingMode::class)->showsExampleEvents = $this->trainingMode;
+
+                    $examples = $this->trainingMode ? app(TrainingExampleEvents::class)->refresh(auth()->user()) : null;
 
                     // Drop any half-entered transaction so real work never
                     // bleeds into practice or vice versa — same reset the
@@ -215,7 +235,10 @@ class CheckIn extends Page implements HasTable
                     $notification = Notification::make();
 
                     if ($this->trainingMode) {
-                        $notification->title(__('Training mode on — nothing will be saved'))->warning();
+                        $notification->title(__('Training mode on — nothing will be saved'))->warning()
+                            ->body($examples->isEmpty()
+                                ? __('There are no practice events yet: they are copied from real events, so an Admin needs to create one first.')
+                                : __('Pick one of the practice events (:names). Tonight\'s real events come back when you exit training mode.', ['names' => $examples->pluck('name')->join(', ')]));
                     } else {
                         $notification->title(__('Training mode off — check-ins are live again'))->success();
                     }
@@ -1663,8 +1686,10 @@ class CheckIn extends Page implements HasTable
             return static::currentEventQuery();
         }
 
+        // In training mode only the examples, which never take prepayments.
         return Event::query()
             ->whereNull('archived_at')
+            ->where('is_training_example', app(TrainingMode::class)->showsExampleEvents)
             ->where(fn (Builder $query) => $query
                 ->whereIn('id', static::currentEventQuery()->select('id'))
                 ->orWhere(fn (Builder $prepay) => $prepay
@@ -1679,7 +1704,7 @@ class CheckIn extends Page implements HasTable
      */
     protected static function currentEventQuery(): Builder
     {
-        return Event::currentQuery();
+        return Event::currentQuery()->where('is_training_example', app(TrainingMode::class)->showsExampleEvents);
     }
 
     protected static function eventLabel(Event $event): string

@@ -19,6 +19,7 @@ use App\Services\ShiftAvailabilityService;
 use App\Services\ShiftScheduleService;
 use App\Services\ShiftWorkService;
 use App\Services\StaffLoginCheckInService;
+use App\Support\TrainingMode;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Notifications\Notification as FilamentNotification;
@@ -42,7 +43,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Per request: only the desk in training mode turns it on.
+        $this->app->scoped(TrainingMode::class);
     }
 
     /**

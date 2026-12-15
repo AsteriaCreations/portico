@@ -12,6 +12,14 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Training mode practises on example events.** In training mode the Check-In Desk's Event picker
+  offers "Practice: …" copies of the latest real event of each event type (same fees, price tiers and
+  add-ons, open for check-in now) instead of tonight's events, so a trainee can't confuse practice
+  with the real door. As before, nothing done in training mode is saved. The copies are refreshed
+  each time someone enters training mode and are hidden everywhere else (Events list, reports, kiosk,
+  scheduled tasks). Needs `migrate` (`events.is_training_example`). Analysts querying `events`
+  directly should add `WHERE is_training_example = 0`.
+
 - **Showrunners approve comps at their own event.** A new Feature Flag, **Showrunners approve comps at
   their own event** (off by default). With it on, where a desk login needs a Manager's PIN to comp,
   the event's own showrunner can approve instead: their login, linked to the member set as the
