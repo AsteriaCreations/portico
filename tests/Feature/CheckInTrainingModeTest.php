@@ -264,3 +264,23 @@ test('changing the register picker in training mode does not persist the user de
 
     expect($this->user->fresh()->default_register_id)->toBeNull();
 });
+
+test('the toggle says what it will do and asks to confirm only on the way in', function () {
+    $desk = Livewire::test(CheckIn::class)
+        ->assertActionHasLabel('toggleTrainingMode', 'Enter training mode')
+        ->callAction('toggleTrainingMode')
+        ->assertActionHasLabel('toggleTrainingMode', 'Exit training mode');
+
+    expect($desk->instance()->getAction('toggleTrainingMode')->isConfirmationRequired())->toBeFalse();
+
+    session(['checkin.training_mode' => true]);
+    $reloaded = Livewire::test(CheckIn::class)->assertActionHasLabel('toggleTrainingMode', 'Exit training mode');
+
+    expect($reloaded->instance()->getAction('toggleTrainingMode')->isConfirmationRequired())->toBeFalse();
+
+    $reloaded->callAction('toggleTrainingMode')
+        ->assertActionHasLabel('toggleTrainingMode', 'Enter training mode');
+
+    expect($reloaded->instance()->trainingMode)->toBeFalse()
+        ->and($reloaded->instance()->getAction('toggleTrainingMode')->isConfirmationRequired())->toBeTrue();
+});
