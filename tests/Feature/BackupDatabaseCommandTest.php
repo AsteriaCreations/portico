@@ -6,6 +6,7 @@ use App\Filament\Admin\Pages\Technical;
 use App\Models\CommandRun;
 use App\Models\Member;
 use App\Models\User;
+use App\Services\EmergencyRosterExporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
@@ -152,4 +153,37 @@ test('the reset button stops cleanly when the backup folder cannot be created, d
     expect(Member::whereKey($member->id)->exists())->toBeTrue();
 
     File::delete($this->backupDir);
+});
+
+test('the backup counts as a success before the emergency roster runs, and the roster gets room to run', function () {
+    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    config(['backup.emergency_roster' => true]);
+    $limitBefore = ini_get('memory_limit');
+    ini_set('memory_limit', '128M');
+
+    $seen = [];
+    app()->instance(EmergencyRosterExporter::class, new class($seen) extends EmergencyRosterExporter
+    {
+        public function __construct(private array &$seen) {}
+
+        public function write(?string $path = null): int
+        {
+            // A fatal out-of-memory here can't be caught: by now the backup
+            // must already be recorded as fine.
+            $this->seen = [
+                'recorded' => CommandRun::firstWhere('command', 'backup:database')?->last_success_at !== null,
+                'limit' => ini_get('memory_limit'),
+            ];
+
+            return 0;
+        }
+    });
+
+    try {
+        $this->artisan('backup:database')->assertSuccessful();
+    } finally {
+        ini_set('memory_limit', $limitBefore);
+    }
+
+    expect($seen)->toBe(['recorded' => true, 'limit' => '512M']);
 });

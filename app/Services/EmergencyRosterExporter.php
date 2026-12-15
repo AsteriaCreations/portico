@@ -47,7 +47,15 @@ class EmergencyRosterExporter
             ->pluck('member_id')
             ->flip();
 
-        $rows = Member::with('category')->get()
+        // Only what the sheet and doorStatus()/alcoholFlag() read: a full
+        // member row is several times the size.
+        $rows = Member::query()
+            ->select([
+                'id', 'username', 'member_number', 'preferred_name', 'first_name', 'last_name', 'email',
+                'category_id', 'dob', 'is_deceased', 'is_banned', 'banned_until', 'on_watchlist', 'missing_paperwork',
+            ])
+            ->with('category:id,name')
+            ->get()
             ->sortBy(fn (Member $member): string => mb_strtolower($member->displayName()))
             ->map(fn (Member $member): array => [
                 $member->displayName(),
