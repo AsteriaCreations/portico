@@ -109,7 +109,36 @@
                     </select>
                 </div>
 
-                @if ($this->getCurrentRegister())
+                @if ($this->getCurrentRegister() && $this->trainingMode)
+                    {{-- Training mode: a practice box kept in the session only
+                    (PractisesCashBox). The real box is neither shown nor touched. --}}
+                    @php
+                        $practiceBox = $this->practiceBox();
+                    @endphp
+
+                    @if ($practiceBox)
+                        <div wire:key="practice-box-open-{{ $this->registerId }}">
+                            <p role="status" class="text-sm text-gray-500">
+                                {{ __('Practice box open since :time — opened :opening, expected now :expected', [
+                                    'time' => \Illuminate\Support\Carbon::parse($practiceBox['opened_at'])->isoFormat('LT'),
+                                    'opening' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($practiceBox['opening'])),
+                                    'expected' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($this->practiceBoxExpectedCents($practiceBox))),
+                                ]) }}
+                            </p>
+                            <p role="status" class="text-sm text-gray-500">
+                                {{ __('Cash taken :cash · Other cash :other · Drops :drops', [
+                                    'cash' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($practiceBox['cash'])),
+                                    'other' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($practiceBox['other'])),
+                                    'drops' => \App\Models\MembershipSetting::formatMoney(\App\Support\Cents::toFloat($practiceBox['drops'])),
+                                ]) }}
+                            </p>
+                        </div>
+                    @else
+                        <div wire:key="practice-box-closed-{{ $this->registerId }}">
+                            {{ $this->openPracticeBoxAction }}
+                        </div>
+                    @endif
+                @elseif ($this->getCurrentRegister())
                     @php
                         $openShift = $this->getOpenShift();
                     @endphp
@@ -150,6 +179,17 @@
                         {{ $this->closeShiftAction }}
                     </div>
                     @if ($this->closeNeedsDropFirst())
+                        <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Cash was taken on this box: record a drop before closing it.') }}</p>
+                    @endif
+                </x-desk-fold>
+            @elseif ($this->practiceBox())
+                <x-desk-fold class="mt-4" :title="__('Cash box')" :summary="__('Record a drop, take an off-book payment, or close the box')">
+                    <div class="flex flex-wrap gap-2">
+                        {{ $this->recordPracticeDropAction }}
+                        {{ $this->recordPracticeOtherPaymentAction }}
+                        {{ $this->closePracticeBoxAction }}
+                    </div>
+                    @if ($this->practiceCloseNeedsDropFirst())
                         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">{{ __('Cash was taken on this box: record a drop before closing it.') }}</p>
                     @endif
                 </x-desk-fold>

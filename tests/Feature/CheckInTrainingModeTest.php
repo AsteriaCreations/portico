@@ -201,10 +201,12 @@ test('registering a guest in training mode creates no new member', function () {
 });
 
 test('opening the register box in training mode starts no shift', function () {
+    // Training mode opens a practice box instead (TrainingPracticeBoxTest).
     Livewire::test(CheckIn::class)
         ->set('trainingMode', true)
         ->set('registerId', $this->register->id)
-        ->callAction('openShift', data: ['opening_count' => 100])
+        ->assertActionHidden('openShift')
+        ->callAction('openPracticeBox', data: ['opening_count' => 100])
         ->assertHasNoActionErrors();
 
     expect(RegisterShift::count())->toBe(0);
@@ -216,7 +218,9 @@ test('recording an off-book payment in training mode writes nothing', function (
     Livewire::test(CheckIn::class)
         ->set('trainingMode', true)
         ->set('registerId', $this->register->id)
-        ->callAction('recordMiscPayment', data: [
+        ->assertActionHidden('recordMiscPayment')
+        ->callAction('openPracticeBox', data: ['opening_count' => 100])
+        ->callAction('recordPracticeOtherPayment', data: [
             'payment_method' => 'cash',
             'amount' => 25,
             'notation' => 'practice donation',

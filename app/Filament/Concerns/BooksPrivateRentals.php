@@ -6,6 +6,7 @@ use App\Exceptions\PrivateRentalRefused;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\MembershipSetting;
+use App\Models\PaymentMethod;
 use App\Models\PrivateRental;
 use App\Models\Room;
 use App\Services\PrivateRentalService;
@@ -170,6 +171,8 @@ trait BooksPrivateRentals
                 abort_unless($rental, 404);
 
                 if ($this->haltForTraining(__('Practice: rental payment simulated.'))) {
+                    $this->notePracticeCash($data['payment_method'], (float) $rental->total + PaymentMethod::feeFor($data['payment_method']));
+
                     return;
                 }
 

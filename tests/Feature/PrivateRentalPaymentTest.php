@@ -14,6 +14,7 @@ use App\Models\Room;
 use App\Models\User;
 use App\Services\PrivateRentalService;
 use App\Services\RegisterShiftService;
+use App\Support\Cents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -175,12 +176,15 @@ test('a Manager refunds from the desk; Door does not see the button', function (
 test('training mode records no payment', function () {
     session(['checkin.training_mode' => true]);
 
-    Livewire::test(CheckIn::class)
+    // Training mode takes cash only into its practice box.
+    $desk = Livewire::test(CheckIn::class)
         ->set('data.member_id', $this->member->id)
+        ->callAction('openPracticeBox', data: ['opening_count' => 100])
         ->callAction('collectPrivateRentalPayment', arguments: ['rental' => $this->rental->id], data: ['payment_method' => 'cash'])
         ->assertNotified('Practice only — nothing saved');
 
-    expect(PrivateRentalPayment::count())->toBe(0);
+    expect(PrivateRentalPayment::count())->toBe(0)
+        ->and($desk->instance()->practiceBox()['cash'])->toBe(Cents::of($this->rental->total));
 });
 
 test('the close-box envelope names rental cash as its own amount', function () {

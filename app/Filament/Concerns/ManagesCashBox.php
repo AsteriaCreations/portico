@@ -53,7 +53,8 @@ trait ManagesCashBox
                     ->default(MembershipSetting::current()->default_opening_float)
                     ->required(),
             ])
-            ->visible(fn (): bool => $this->getCurrentRegister() && ! $this->getOpenShift())
+            // Training mode has its own practice box (PractisesCashBox).
+            ->visible(fn (): bool => ! $this->trainingMode && $this->getCurrentRegister() && ! $this->getOpenShift())
             ->action(function (array $data): void {
                 if ($this->haltForTraining(__('Practice: cash-box action simulated.'))) {
                     return;
