@@ -172,6 +172,7 @@ releases below could carry small breaking changes in a minor release.
 
 ### Changed
 
+- On-screen text and docs use US spelling throughout: "Practice on…" and "Practicing?" on the desk's training banners, "Color" and "Gray" for event timeline categories, "labeled" envelopes, a kiosk code that "wasn't recognized", and the same in the docs. The training box trait is now `PracticesCashBox`. A translation keyed on the old English needs its key updated.
 - **Comp and Desk Undo access is set once for the club.** *Comp entry at the desk* and *Desk Undo for any
   member* moved from every Door login's Users page to Membership Settings → Check-In Desk (Admin+ changes
   them, Managers see them), and apply to every Door login alike. The Users page keeps one switch each for

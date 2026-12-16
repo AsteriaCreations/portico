@@ -174,7 +174,7 @@ server. Apache as a Windows service (§2) has none of those constraints.
 compiled by Vite into `public/build/`: it provides the Tailwind classes the app's own screens
 use (the Check-In Desk, Active Patrons, the dashboard widgets, every "How to use" panel).
 `scripts/deploy.ps1` builds it on every deploy (§7). Without a build the panel still loads,
-because the theme is only used once it exists, but those screens lose their spacing, colours
+because the theme is only used once it exists, but those screens lose their spacing, colors
 and layout.
 
 If you do install it, use the current LTS (24, or 22); check `package.json`'s

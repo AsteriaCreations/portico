@@ -40,7 +40,7 @@
                 {{ __('Training mode — practice freely. Nothing you do here is saved.') }}
             </p>
             <p class="mt-1 text-sm" style="opacity: .75;">
-                {!! __('Practise on the "Practice: …" events and people: search "Practice" for someone to check in. Some are already on the checked-in list so you can see every icon. The screen behaves exactly as normal — status line, Due total, confirmations — but nothing you do is saved. Use the <strong>Exit training mode</strong> button above for real check-ins.') !!}
+                {!! __('Practice on the "Practice: …" events and people: search "Practice" for someone to check in. Some are already on the checked-in list so you can see every icon. The screen behaves exactly as normal — status line, Due total, confirmations — but nothing you do is saved. Use the <strong>Exit training mode</strong> button above for real check-ins.') !!}
             </p>
         </div>
     @endif
@@ -53,7 +53,7 @@
         <p>{{ __('Missed the amount due after checking someone in? It stays in the bell (top right) until your next check-in.') }}</p>
         <p>{{ __("If a watchlist note asks for a staff-channel message, send it first, then tick the acknowledgement — you can't proceed without it.") }}</p>
         <p>{!! __('Already paid ahead or on the comp list? The screen says <strong>Prepaid — not yet arrived</strong>; click <strong>Mark arrived</strong> instead of Check in.') !!}</p>
-        <p>{!! __('Practising? <strong>Enter training mode</strong> at the top of the screen — everything behaves as normal, but nothing is saved.') !!}</p>
+        <p>{!! __('Practicing? <strong>Enter training mode</strong> at the top of the screen — everything behaves as normal, but nothing is saved.') !!}</p>
         <p>{{ __('Everything folded away — selling a subscription or day pass, add-ons / vouchers / comps, the cash box — is still here, one click open, and never needed for a normal check-in.') }}</p>
         @if (\App\Models\MembershipSetting::current()->private_rentals_enabled)
             <p>{!! __('Booking a room for a member\'s private rental? Pick the member, then <strong>Book a private rental</strong>. The dialog shows the total before you book; it\'s paid at the start of the rental. Their upcoming bookings list on the card with <strong>Change</strong> and <strong>Cancel booking</strong>; on the day, use <strong>Collect payment</strong> there.') !!}</p>
@@ -111,7 +111,7 @@
 
                 @if ($this->getCurrentRegister() && $this->trainingMode)
                     {{-- Training mode: a practice box kept in the session only
-                    (PractisesCashBox). The real box is neither shown nor touched. --}}
+                    (PracticesCashBox). The real box is neither shown nor touched. --}}
                     @php
                         $practiceBox = $this->practiceBox();
                     @endphp

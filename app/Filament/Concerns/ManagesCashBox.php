@@ -53,7 +53,7 @@ trait ManagesCashBox
                     ->default(MembershipSetting::current()->default_opening_float)
                     ->required(),
             ])
-            // Training mode has its own practice box (PractisesCashBox).
+            // Training mode has its own practice box (PracticesCashBox).
             ->visible(fn (): bool => ! $this->trainingMode && $this->getCurrentRegister() && ! $this->getOpenShift())
             ->action(function (array $data): void {
                 if ($this->haltForTraining(__('Practice: cash-box action simulated.'))) {
@@ -646,7 +646,7 @@ trait ManagesCashBox
         }
 
         if ($separateSubscriptions && $breakdown['subscription'] !== 0) {
-            $lines[] = __('Subscription cash goes in its own envelope, labelled "Subscriptions — :date": :amount.', [
+            $lines[] = __('Subscription cash goes in its own envelope, labeled "Subscriptions — :date": :amount.', [
                 'date' => $date->isoFormat('ll'),
                 'amount' => $this->formatCurrency(Cents::toFloat($breakdown['subscription'])),
             ]);

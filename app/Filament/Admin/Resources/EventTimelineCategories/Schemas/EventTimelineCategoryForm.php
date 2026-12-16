@@ -23,7 +23,7 @@ class EventTimelineCategoryForm
                     ->unique(ignoreRecord: true)
                     ->maxLength(60),
                 Select::make('color')
-                    ->label(__('Colour'))
+                    ->label(__('Color'))
                     ->options(EventTimelineCategory::colorOptions())
                     ->default('#4b5563')
                     ->required(),

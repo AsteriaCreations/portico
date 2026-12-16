@@ -18,7 +18,7 @@ class EventTimelineCategoriesTable
             ->defaultSort('sort_order')
             ->columns([
                 ColorColumn::make('color')
-                    ->label(__('Colour'))
+                    ->label(__('Color'))
                     ->tooltip(fn (string $state): string => EventTimelineCategory::colorOptions()[$state] ?? $state),
                 TextColumn::make('name')
                     ->label(__('Name'))

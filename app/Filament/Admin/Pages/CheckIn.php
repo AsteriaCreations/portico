@@ -11,7 +11,7 @@ use App\Filament\Concerns\CapturesMemberIdentity;
 use App\Filament\Concerns\CorrectsPaymentMethodAtDesk;
 use App\Filament\Concerns\ManagesCashBox;
 use App\Filament\Concerns\MarksArrivals;
-use App\Filament\Concerns\PractisesCashBox;
+use App\Filament\Concerns\PracticesCashBox;
 use App\Filament\Concerns\RefundsVisitsAtDesk;
 use App\Filament\Concerns\RenamesMemberUsername;
 use App\Filament\Concerns\SellsSubscriptionsAtDesk;
@@ -85,7 +85,7 @@ class CheckIn extends Page implements HasTable
     use InteractsWithTable;
     use ManagesCashBox;
     use MarksArrivals;
-    use PractisesCashBox;
+    use PracticesCashBox;
     use RefundsVisitsAtDesk;
     use RenamesMemberUsername;
     use SellsSubscriptionsAtDesk;
@@ -1189,7 +1189,7 @@ class CheckIn extends Page implements HasTable
     // on whichever shift is open on the selected register, not only the one
     // who opened it — a physical cashbox is shared across a shift's staff.
     // Null in training mode: practice uses its own session-only box
-    // (PractisesCashBox), so the real one is never shown or offered there.
+    // (PracticesCashBox), so the real one is never shown or offered there.
     public function getOpenShift(): ?RegisterShift
     {
         if ($this->trainingMode) {
