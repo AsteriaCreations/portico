@@ -48,17 +48,22 @@ class DeskUndosTable
                 TextColumn::make('payment_method')
                     ->label('Payment method')
                     ->formatStateUsing(fn (?string $state): string => $methods[$state] ?? $state ?? '')
-                    ->placeholder(__('—')),
+                    ->placeholder(__('—'))
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('reason')
                     ->wrap(),
                 // A voided check-in's refund, notes and method fixes move
                 // here from the deleted visit (they leave the member's
                 // other tabs, which list them by visit).
+                // Payment method and this are hidden by default so the
+                // reason and approver fit without scrolling sideways; the
+                // column toggle brings them back.
                 TextColumn::make('kept')
                     ->label('Kept with it')
                     ->state(fn (DeskUndo $record): ?string => $record->kind === DeskUndoKind::CheckIn ? $record->keptSummary() : null)
                     ->placeholder(__('—'))
-                    ->wrap(),
+                    ->wrap()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('undoneBy.name')
                     ->label('Undone by'),
                 TextColumn::make('approvedBy.name')

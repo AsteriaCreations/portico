@@ -343,6 +343,16 @@ test('the Desk undos list shows every member\'s undos to a Manager, filterable b
         ->assertCanNotSeeTableRecords([$own]);
 });
 
+test('the Desk undos list hides payment method and what was kept until asked for, so it fits', function () {
+    deskUndo(DeskUndoKind::CheckIn, 20, auth()->user());
+
+    Livewire::test(ListDeskUndos::class)
+        ->assertCanRenderTableColumn('reason')
+        ->assertCanRenderTableColumn('approvedBy.name')
+        ->assertCanNotRenderTableColumn('payment_method')
+        ->assertCanNotRenderTableColumn('kept');
+});
+
 test('the Desk undos list is Manager+ only', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]))
         ->get('/admin/desk-undos')
