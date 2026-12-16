@@ -30,6 +30,8 @@ releases below could carry small breaking changes in a minor release.
 
 ### Changed
 
+- **Desk undos** (Records list and a member's tab) hides **Payment method** and **Kept with it**
+  by default, so the reason and approver fit without scrolling sideways; the column toggle shows them.
 - **Auto-depart is now marked** (`attendance.departed_automatically`, migration), and Analytics
   leaves those departures out of length of stay: they record when the event ended, not when the
   person left. Any other change to a departure clears the mark. Earlier auto-departs are marked by
