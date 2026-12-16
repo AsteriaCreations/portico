@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * login may do only with a Manager's say-so -- for now a comp under "Any
  * reason, with a Manager's PIN" (App\Enums\DeskCompAccess), or a Desk Undo
  * beyond a Door login's own reach under "With a Manager's PIN"
- * (users.desk_undo_access). The Manager picks
+ * (User::deskUndoAccess()). The Manager picks
  * their name and types the short desk PIN they set on My account; their
  * sign-in password is never typed at a shared screen. Five wrong PINs lock
  * that Manager's approvals for 15 minutes, so a PIN can't be guessed at the

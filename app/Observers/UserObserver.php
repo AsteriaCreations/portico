@@ -47,7 +47,7 @@ class UserObserver
      */
     public function created(User $user): void
     {
-        foreach (UserAccessField::cases() as $field) {
+        foreach (array_filter(UserAccessField::cases(), fn (UserAccessField $field): bool => $field->isCurrent()) as $field) {
             $value = UserAccessField::storedValue($user->getAttribute($field->value));
 
             // Null = not set, so the column default applies.
@@ -63,7 +63,7 @@ class UserObserver
      */
     public function updated(User $user): void
     {
-        foreach (UserAccessField::cases() as $field) {
+        foreach (array_filter(UserAccessField::cases(), fn (UserAccessField $field): bool => $field->isCurrent()) as $field) {
             if (! $user->wasChanged($field->value)) {
                 continue;
             }

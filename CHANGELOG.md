@@ -172,6 +172,13 @@ releases below could carry small breaking changes in a minor release.
 
 ### Changed
 
+- **Comp and Desk Undo access is set once for the club.** *Comp entry at the desk* and *Desk Undo for any
+  member* moved from every Door login's Users page to Membership Settings → Check-In Desk (Admin+ changes
+  them, Managers see them), and apply to every Door login alike. The Users page keeps one switch each for
+  a trusted login: *Comp any reason without a PIN* and *Desk Undo for any member without a PIN*. The
+  upgrade migration keeps everyone's reach: a login on *Any reason* / *Allowed* gets its switch on, and
+  the club setting becomes *with a Manager's PIN* if any login had that.
+
 - CI runs the Pest suite in parallel on both SQLite and MariaDB, and a new push to a pull request
   cancels that branch's older, still-running CI run.
 - Each CI test suite is split across three runners (every third test file each). The required check names are

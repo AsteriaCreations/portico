@@ -108,7 +108,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Manager+ comps with any reason. Door may comp with an active reason
         // an Admin marked door_allowed (e.g. "Brought donation items"), or
-        // with any active one when its login's desk_comp_access allows it
+        // with any active one when its comp access allows it
         // (User::canCompWith()) -- under "with a Manager's PIN" only once
         // DeskApprovalService has checked that Manager's PIN and passed them
         // here as $approver. A forged payload naming any other reason -- or
@@ -176,6 +176,11 @@ class AppServiceProvider extends ServiceProvider
         // call, so Managers can read it on Membership Settings but not change it.
         Gate::define('manage-house-policy', fn (User $user): bool => $user->role->atLeast(Role::Admin));
 
+        // How far Door logins reach at the desk (comps, Desk Undo) on
+        // Membership Settings: Admin+, as the per-person Users page settings
+        // it replaced were. Managers read it.
+        Gate::define('manage-desk-access', fn (User $user): bool => $user->role->atLeast(Role::Admin));
+
         // Taking anyone off the watchlist is the Owner's call -- Manager+ can
         // still put someone on it and set/change its review date. Enforced on
         // every save path by MemberObserver, and re-checked by EditMember's
@@ -210,9 +215,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The Desk Undo screen: Door+ for their own last member, Manager+ for
         // any member tonight, once the club turns on desk_undo_enabled. A
-        // Door login's users.desk_undo_access can give it the Manager reach,
-        // on its own or with a Manager's PIN (asked for by DeskUndoService
-        // when used). The rest of the rules are DeskUndoService.
+        // Door login's undo access (User::deskUndoAccess()) can give it the
+        // Manager reach, on its own or with a Manager's PIN (asked for by
+        // DeskUndoService when used). The rest of the rules are DeskUndoService.
         Gate::define('undo-desk-activity', fn (User $user): bool => $user->role->atLeast(Role::Door)
             && MembershipSetting::current()->desk_undo_enabled);
         Gate::define('undo-desk-activity-any-member', fn (User $user): bool => ($user->hasManagerUndoReach() || $user->mayUndoWithApproval())

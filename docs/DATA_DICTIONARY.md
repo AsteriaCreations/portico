@@ -302,10 +302,11 @@ drawer, add those rows back (see recipe).
 ### Staff
 
 `users` = staff logins: `role` ∈ `showrunner`, `volunteer`, `dm`, `door`, `manager`, `admin`,
-`owner` (in increasing rank); `member_id` links a login to their member record. For a Door login,
-`desk_comp_access` (`door_allowed_only`, `with_approval`, `any_reason`) and `desk_undo_access`
-(`not_allowed`, `with_approval`, `allowed`) widen what it may do at the desk; `desk_pin` is a
-Manager's hashed approval PIN. `user_access_changes` logs every change to a login's `role`, desk access or `active`: `field`, `old_value` → `new_value` (as stored on `users`; `old_value` null = the account's creation), `changed_by`. `password`, `remember_token` and the framework tables
+`owner` (in increasing rank); `member_id` links a login to their member record. How far Door logins reach at the
+desk is club-wide: `membership_settings.desk_comp_access` (`door_allowed_only`, `with_approval`,
+`any_reason`) and `desk_undo_access` (`not_allowed`, `with_approval`, `allowed`). A trusted Door
+login can go further on its own: `users.desk_comp_without_pin`, `users.desk_undo_without_pin`;
+`desk_pin` is an approver's hashed PIN. `user_access_changes` logs every change to a login's `role`, desk access or `active`: `field`, `old_value` → `new_value` (as stored on `users`; `old_value` null = the account's creation), `changed_by`. `password`, `remember_token` and the framework tables
 (`sessions`, `cache*`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens`,
 `notifications`, `migrations`, `command_runs`) are not for reporting.
 

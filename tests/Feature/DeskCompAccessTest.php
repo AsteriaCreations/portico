@@ -6,6 +6,7 @@ use App\Enums\DeskPermission;
 use App\Enums\EntryCoverageSource;
 use App\Enums\Role;
 use App\Filament\Admin\Pages\CheckIn;
+use App\Filament\Admin\Pages\MembershipSettings;
 use App\Filament\Admin\Pages\MyAccount;
 use App\Filament\Admin\Resources\Users\Pages\EditUser;
 use App\Models\AddOn;
@@ -14,9 +15,11 @@ use App\Models\Category;
 use App\Models\CompReason;
 use App\Models\Event;
 use App\Models\Member;
+use App\Models\MembershipSetting;
 use App\Models\Plan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
@@ -39,9 +42,17 @@ beforeEach(function () {
     $this->manager->forceFill(['desk_pin' => '4321'])->save();
 });
 
+/**
+ * A Door login reaching $access: "Any reason" through its own "without a
+ * PIN" switch, "with a Manager's PIN" through the club setting.
+ */
 function doorWithCompAccess(DeskCompAccess $access): User
 {
-    return User::factory()->create(['active' => true, 'role' => Role::Door, 'desk_comp_access' => $access]);
+    if ($access === DeskCompAccess::AnyReasonWithApproval) {
+        MembershipSetting::current()->update(['desk_comp_access' => $access]);
+    }
+
+    return User::factory()->create(['active' => true, 'role' => Role::Door, 'desk_comp_without_pin' => $access === DeskCompAccess::AnyReason]);
 }
 
 /**
@@ -61,8 +72,54 @@ function tonightsVisit(Event $event, Member $member): ?Attendance
     return Attendance::where('member_id', $member->id)->where('event_id', $event->id)->first();
 }
 
-test('a new login, and every existing one, starts at door-allowed reasons only', function () {
-    expect(User::factory()->create(['role' => Role::Door])->fresh()->desk_comp_access)->toBe(DeskCompAccess::DoorAllowedOnly);
+test('a club starts at door-allowed reasons only, and a new login has no switch on', function () {
+    $door = User::factory()->create(['role' => Role::Door])->fresh();
+
+    expect(MembershipSetting::current()->desk_comp_access)->toBe(DeskCompAccess::DoorAllowedOnly)
+        ->and(MembershipSetting::current()->desk_undo_access)->toBe(DeskPermission::NotAllowed)
+        ->and($door->desk_comp_without_pin)->toBeFalse()
+        ->and($door->desk_undo_without_pin)->toBeFalse()
+        ->and($door->deskCompAccess())->toBe(DeskCompAccess::DoorAllowedOnly);
+});
+
+test('the club setting applies to every Door login alike, and a login\'s own switch goes further', function () {
+    $doors = User::factory()->count(2)->create(['active' => true, 'role' => Role::Door]);
+    $trusted = User::factory()->create(['active' => true, 'role' => Role::Door, 'desk_comp_without_pin' => true, 'desk_undo_without_pin' => true]);
+
+    MembershipSetting::current()->update(['desk_comp_access' => DeskCompAccess::AnyReasonWithApproval, 'desk_undo_access' => DeskPermission::WithApproval]);
+
+    expect($doors->every(fn (User $door): bool => $door->needsApprovalToCompWith($this->houseSub) && $door->mayUndoWithApproval()))->toBeTrue()
+        ->and($doors->first()->canCompWith($this->houseSub))->toBeFalse()
+        ->and($trusted->canCompWith($this->houseSub))->toBeTrue()
+        ->and($trusted->needsApprovalToCompWith($this->houseSub))->toBeFalse()
+        ->and($trusted->hasManagerUndoReach())->toBeTrue();
+
+    MembershipSetting::current()->update(['desk_comp_access' => DeskCompAccess::AnyReason]);
+
+    expect($doors->first()->canCompWith($this->houseSub))->toBeTrue()
+        ->and(User::factory()->create(['role' => Role::Volunteer])->canCompWith($this->houseSub))->toBeFalse();
+});
+
+test('an Admin sets the club\'s desk access on Membership Settings; a Manager only reads it, even forged', function () {
+    $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Admin]));
+
+    Livewire::test(MembershipSettings::class)
+        ->assertFormFieldEnabled('desk_comp_access')
+        ->fillForm(['desk_comp_access' => DeskCompAccess::AnyReasonWithApproval->value, 'desk_undo_access' => DeskPermission::WithApproval->value])
+        ->callAction('save');
+
+    expect(MembershipSetting::current()->desk_comp_access)->toBe(DeskCompAccess::AnyReasonWithApproval)
+        ->and(MembershipSetting::current()->desk_undo_access)->toBe(DeskPermission::WithApproval);
+
+    $this->actingAs($this->manager);
+
+    Livewire::test(MembershipSettings::class)
+        ->assertFormFieldDisabled('desk_comp_access')
+        ->assertFormFieldDisabled('desk_undo_access')
+        ->set('data.desk_comp_access', DeskCompAccess::AnyReason->value)
+        ->callAction('save');
+
+    expect(MembershipSetting::current()->fresh()->desk_comp_access)->toBe(DeskCompAccess::AnyReasonWithApproval);
 });
 
 test('Any reason lets a Door login comp with every active reason, with no approver recorded', function () {
@@ -214,21 +271,47 @@ test('a Manager sets a hashed desk PIN on My account with their current password
     Livewire::test(MyAccount::class)->assertFormFieldHidden('desk_pin');
 });
 
-test('an Admin sets a Door login\'s comp and Desk Undo access on the Users page; the fields show only for Door', function () {
+test('an Admin trusts one Door login to comp and undo without a PIN on the Users page; the switches show only for Door', function () {
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Admin]));
     $door = User::factory()->create(['active' => true, 'role' => Role::Door]);
 
     Livewire::test(EditUser::class, ['record' => $door->getRouteKey()])
-        ->assertFormFieldVisible('desk_comp_access')
-        ->assertFormFieldVisible('desk_undo_access')
-        ->fillForm(['desk_comp_access' => DeskCompAccess::AnyReasonWithApproval->value, 'desk_undo_access' => DeskPermission::Allowed->value])
+        ->assertFormFieldVisible('desk_comp_without_pin')
+        ->assertFormFieldVisible('desk_undo_without_pin')
+        ->fillForm(['desk_comp_without_pin' => true, 'desk_undo_without_pin' => true])
         ->call('save')
         ->assertHasNoFormErrors()
         ->fillForm(['role' => Role::Manager->value])
-        ->assertFormFieldHidden('desk_comp_access')
-        ->assertFormFieldHidden('desk_undo_access');
+        ->assertFormFieldHidden('desk_comp_without_pin')
+        ->assertFormFieldHidden('desk_undo_without_pin');
 
-    expect($door->fresh()->desk_comp_access)->toBe(DeskCompAccess::AnyReasonWithApproval)
-        ->and($door->fresh()->desk_undo_access)->toBe(DeskPermission::Allowed)
-        ->and(User::factory()->create(['role' => Role::Door])->fresh()->desk_undo_access)->toBe(DeskPermission::NotAllowed);
+    expect($door->fresh()->deskCompAccess())->toBe(DeskCompAccess::AnyReason)
+        ->and($door->fresh()->deskUndoAccess())->toBe(DeskPermission::Allowed)
+        ->and(User::factory()->create(['role' => Role::Door])->fresh()->deskUndoAccess())->toBe(DeskPermission::NotAllowed);
+});
+
+test('the upgrade moves each login\'s old setting: its own switch for Any reason / Allowed, the club setting for a PIN', function () {
+    $migration = require database_path('migrations/2026_12_16_200000_move_desk_comp_and_undo_access_to_club_settings.php');
+    $migration->down();
+
+    // Raw rows: the model already writes the new columns, gone after down().
+    $oldLogin = fn (array $access): int => DB::table('users')->insertGetId([
+        'name' => 'Door', 'email' => fake()->unique()->safeEmail(), 'password' => 'x', 'role' => 'door', 'active' => true,
+        'created_at' => now(), 'updated_at' => now(), ...$access,
+    ]);
+    $anyReason = $oldLogin(['desk_comp_access' => 'any_reason', 'desk_undo_access' => 'allowed']);
+    $withPin = $oldLogin(['desk_comp_access' => 'with_approval']);
+    $plain = $oldLogin([]);
+
+    $migration->up();
+
+    [$anyReason, $withPin, $plain] = [User::find($anyReason), User::find($withPin), User::find($plain)];
+
+    expect($anyReason->fresh()->desk_comp_without_pin)->toBeTrue()
+        ->and($anyReason->fresh()->desk_undo_without_pin)->toBeTrue()
+        ->and($withPin->fresh()->desk_comp_without_pin)->toBeFalse()
+        ->and($plain->fresh()->desk_comp_without_pin)->toBeFalse()
+        ->and(MembershipSetting::current()->desk_comp_access)->toBe(DeskCompAccess::AnyReasonWithApproval)
+        ->and(MembershipSetting::current()->desk_undo_access)->toBe(DeskPermission::NotAllowed)
+        ->and($plain->fresh()->needsApprovalToCompWith($this->houseSub))->toBeTrue();
 });

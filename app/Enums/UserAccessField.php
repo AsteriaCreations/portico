@@ -14,18 +14,33 @@ use Filament\Support\Contracts\HasLabel;
 enum UserAccessField: string implements HasLabel
 {
     case Role = 'role';
+    case DeskCompWithoutPin = 'desk_comp_without_pin';
+    case DeskUndoWithoutPin = 'desk_undo_without_pin';
+    case Active = 'active';
+    // Retired: these became one club-wide setting each (Membership
+    // Settings). Kept only so log rows written before still read.
     case DeskCompAccess = 'desk_comp_access';
     case DeskUndoAccess = 'desk_undo_access';
-    case Active = 'active';
 
     public function getLabel(): string
     {
         return match ($this) {
             self::Role => __('Role'),
+            self::DeskCompWithoutPin => __('Comp any reason without a PIN'),
+            self::DeskUndoWithoutPin => __('Desk Undo for any member without a PIN'),
             self::DeskCompAccess => __('Comp entry at the desk'),
             self::DeskUndoAccess => __('Desk Undo for any member'),
             self::Active => __('Active'),
         };
+    }
+
+    /**
+     * Whether a users column still backs this field: false for the retired
+     * per-person settings, which UserObserver no longer watches.
+     */
+    public function isCurrent(): bool
+    {
+        return ! in_array($this, [self::DeskCompAccess, self::DeskUndoAccess], true);
     }
 
     /**
@@ -37,6 +52,7 @@ enum UserAccessField: string implements HasLabel
     {
         return match ($this) {
             self::Role => null,
+            self::DeskCompWithoutPin, self::DeskUndoWithoutPin => '0',
             self::DeskCompAccess => DeskCompAccess::DoorAllowedOnly->value,
             self::DeskUndoAccess => DeskPermission::NotAllowed->value,
             self::Active => '1',
@@ -68,6 +84,7 @@ enum UserAccessField: string implements HasLabel
 
         return match ($this) {
             self::Role => Role::tryFrom($value)?->displayLabel(),
+            self::DeskCompWithoutPin, self::DeskUndoWithoutPin => $value === '1' ? __('Yes') : __('No'),
             self::DeskCompAccess => DeskCompAccess::tryFrom($value)?->getLabel(),
             self::DeskUndoAccess => DeskPermission::tryFrom($value)?->getLabel(),
             self::Active => $value === '1' ? __('Yes') : __('No'),

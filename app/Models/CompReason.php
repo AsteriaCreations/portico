@@ -33,8 +33,9 @@ class CompReason extends Model
 
     /**
      * The active reasons this user may comp an entry with at the desk:
-     * every one for Manager+ and for a Door login whose desk_comp_access
-     * opens any reason (with or without a Manager's PIN), only the
+     * every one for Manager+ and for a Door login whose comp access
+     * (User::deskCompAccess()) opens any reason, with or without a
+     * Manager's PIN, only the
      * door-allowed ones for other Door logins, none below Door. The
      * grant-event-comp gate is the authority; this only builds the picker's
      * options and decides whether to offer it at all.
@@ -50,7 +51,7 @@ class CompReason extends Model
             return;
         }
 
-        if ($user->role->atLeast(Role::Door) && $user->desk_comp_access !== DeskCompAccess::DoorAllowedOnly) {
+        if ($user->role->atLeast(Role::Door) && $user->deskCompAccess() !== DeskCompAccess::DoorAllowedOnly) {
             return;
         }
 
