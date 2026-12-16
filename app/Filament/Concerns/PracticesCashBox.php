@@ -13,7 +13,7 @@ use Filament\Notifications\Notification;
 
 /**
  * The Check-In Desk's practice cash box, for training mode. Training mode
- * ignores the register's real box, so a trainee practises the whole round —
+ * ignores the register's real box, so a trainee practices the whole round —
  * open the box, take cash, drop, close and count — without touching it. The
  * practice box lives in the session only (per register): nothing is saved,
  * and leaving training mode or signing out throws it away.
@@ -21,7 +21,7 @@ use Filament\Notifications\Notification;
  * Relies on the host page for $trainingMode, getCurrentRegister() and
  * formatCurrency().
  */
-trait PractisesCashBox
+trait PracticesCashBox
 {
     /**
      * The practice box open on the selected register, or null: none open,

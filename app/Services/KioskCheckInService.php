@@ -44,7 +44,7 @@ class KioskCheckInService
     {
         $member = Member::where('kiosk_token', $token)->first();
         if (! $member) {
-            return new KioskScanResult(KioskScanStatus::NotRecognized, __('This code wasn\'t recognised. Please see the front desk.'));
+            return new KioskScanResult(KioskScanStatus::NotRecognized, __('This code wasn\'t recognized. Please see the front desk.'));
         }
 
         $name = $member->displayName();

@@ -37,7 +37,7 @@ class EventTimelineCategory extends Model
             '#db2777' => __('Pink'),
             '#dc2626' => __('Red'),
             '#0891b2' => __('Teal'),
-            '#4b5563' => __('Grey'),
+            '#4b5563' => __('Gray'),
         ];
     }
 

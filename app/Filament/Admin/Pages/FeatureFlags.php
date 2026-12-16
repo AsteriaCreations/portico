@@ -132,7 +132,7 @@ class FeatureFlags extends Page
                             ->required(),
                         Toggle::make('cash_envelope_reminder_enabled')
                             ->label('Cash envelope reminder on closing the box')
-                            ->helperText(__('When a box closes with cash collected, the confirmation stays on screen until it is dismissed and tells staff to seal the cash in an envelope labelled with the Entry / Other amounts and the event(s) or date it covers, with each event\'s prepaid cash (and, by default, subscription cash) in envelopes of their own. Only cash payment methods count. It\'s a reminder only: nothing extra is saved. Has no effect while register shift tracking is off. Off by default.'))
+                            ->helperText(__('When a box closes with cash collected, the confirmation stays on screen until it is dismissed and tells staff to seal the cash in an envelope labeled with the Entry / Other amounts and the event(s) or date it covers, with each event\'s prepaid cash (and, by default, subscription cash) in envelopes of their own. Only cash payment methods count. It\'s a reminder only: nothing extra is saved. Has no effect while register shift tracking is off. Off by default.'))
                             ->required(),
                         Toggle::make('require_drop_before_close')
                             ->label('Require a drop before closing the box')
@@ -144,7 +144,7 @@ class FeatureFlags extends Page
                             ->required(),
                         Toggle::make('separate_subscription_envelope')
                             ->label('Subscription cash in its own envelope')
-                            ->helperText(__('On, the close-box envelope reminder puts subscription cash in an envelope of its own, labelled with the date. Off, it goes in the night\'s envelope with entry and other cash, listed as its own amount. Only changes what the reminder says. Has no effect while the envelope reminder is off. On by default.'))
+                            ->helperText(__('On, the close-box envelope reminder puts subscription cash in an envelope of its own, labeled with the date. Off, it goes in the night\'s envelope with entry and other cash, listed as its own amount. Only changes what the reminder says. Has no effect while the envelope reminder is off. On by default.'))
                             ->required(),
                         Toggle::make('hold_desk_prepay_cash')
                             ->label('Hold desk prepay cash for its event')

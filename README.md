@@ -79,7 +79,7 @@ After `migrate:fresh --seed`, with the app served (see [Production / LAN deploym
 
 - `/admin/login` shows the sign-in page, styled. The panel works without `npm run build`, but the
   app's own screens (the Check-In Desk, Active Patrons, the help panels) then lose their spacing
-  and colours, so build once after install and after any update that changes a view. The kiosk
+  and colors, so build once after install and after any update that changes a view. The kiosk
   screen needs the build too; without it, `/kiosk` says so instead of scanning.
 - Log in: `test@example.com` / `password` in `local`, or your `ADMIN_EMAIL` / `ADMIN_PASSWORD` otherwise.
 - The **Dashboard** loads with an empty "in the building" widget.
