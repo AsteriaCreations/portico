@@ -25,6 +25,7 @@ use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\MemberStatusChange;
 use App\Models\PaymentCorrection;
+use App\Models\PaymentMethodCorrection;
 use App\Models\RegisterShift;
 use App\Models\RoleTask;
 use App\Models\RoleTaskCompletion;
@@ -86,6 +87,8 @@ test('desk exceptions count each kind of after-the-fact change in the period, wi
         'corrections_cents' => 6000,
         'refunds' => 1,
         'refunds_cents' => 2500,
+        'method_corrections' => 0,
+        'method_corrections_cents' => 0,
         'exchanges' => 1,
         'exchanges_cents' => 4000,
     ]);
@@ -353,4 +356,17 @@ test('the Operations tab carries the undo and approval widgets once in use', fun
         ->assertSuccessful()
         ->assertSee('Undone at the desk — This week')
         ->assertSee('Approved with a desk PIN — This week');
+});
+
+test('a payment method fixed at the desk counts once one has been, with the money moved', function () {
+    expect(staffStats(DeskExceptionsWidget::class))->not->toHaveKey('Payment methods corrected');
+
+    PaymentMethodCorrection::factory()->create(['amount' => 20]);
+    backdate(PaymentMethodCorrection::factory()->create(['amount' => 99]), '2026-10-10 20:00:00');
+
+    $desk = app(StaffAnalytics::class)->deskExceptions(AnalyticsPeriod::forPreset('this_week'));
+
+    expect($desk['method_corrections'])->toBe(1)
+        ->and($desk['method_corrections_cents'])->toBe(2000)
+        ->and(staffStats(DeskExceptionsWidget::class)['Payment methods corrected']->getDescription())->toBe('$20.00 moved between methods');
 });

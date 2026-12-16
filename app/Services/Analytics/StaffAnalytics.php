@@ -28,7 +28,7 @@ class StaffAnalytics
      * Each kind of after-the-fact desk change recorded in the period, with
      * the money it moved.
      *
-     * @return array{removals: int, removals_cents: int, removals_after_close: int, corrections: int, corrections_cents: int, refunds: int, refunds_cents: int, exchanges: int, exchanges_cents: int}
+     * @return array{removals: int, removals_cents: int, removals_after_close: int, corrections: int, corrections_cents: int, refunds: int, refunds_cents: int, method_corrections: int, method_corrections_cents: int, exchanges: int, exchanges_cents: int}
      */
     public function deskExceptions(AnalyticsPeriod $period): array
     {
@@ -39,6 +39,9 @@ class StaffAnalytics
         // the Desk Undo screen, and the reversal row itself, aren't counted.
         $corrections = $period->constrain(DB::table('payment_corrections'), 'created_at')->whereNotNull('subscription_id');
         $refunds = $period->constrain(PaymentCorrection::query()->standingDeskRefund(), 'created_at');
+        // A visit's payment method fixed at the desk; the amount stays, so
+        // its money is what moved between methods.
+        $methodCorrections = $period->constrain(DB::table('payment_method_corrections'), 'created_at');
         $exchanges = $period->constrain(DB::table('cash_exchanges'), 'created_at');
 
         return [
@@ -49,6 +52,8 @@ class StaffAnalytics
             'corrections_cents' => Cents::of((clone $corrections)->sum('subscription_amount')),
             'refunds' => (clone $refunds)->count(),
             'refunds_cents' => -Cents::of((clone $refunds)->sum('net_amount')),
+            'method_corrections' => (clone $methodCorrections)->count(),
+            'method_corrections_cents' => Cents::of((clone $methodCorrections)->sum('amount')),
             'exchanges' => (clone $exchanges)->count(),
             'exchanges_cents' => Cents::of((clone $exchanges)->sum('amount')),
         ];

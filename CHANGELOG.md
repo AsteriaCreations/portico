@@ -12,6 +12,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Analytics: door discounts and price tiers** on the Revenue tab: each door discount given in the
+  period with what came off entry, and visits by price tier with the average tier price. Each shows
+  once the club has set one up.
+- **Analytics: payment methods corrected at the desk** join "Corrections at the desk", with the money
+  moved between methods, once one has been fixed.
 - **Analytics: Desk Undo and desk PIN approvals** on the Operations tab: what was undone by kind
   and the money it moved, how many undos a Manager approved with a PIN, and each approver's comps
   (with the entry waived) and undos, an event's showrunner marked as such. A new read-only
@@ -20,6 +25,10 @@ releases below could carry small breaking changes in a minor release.
 
 ### Changed
 
+- **Auto-depart is now marked** (`attendance.departed_automatically`, migration), and Analytics
+  leaves those departures out of length of stay: they record when the event ended, not when the
+  person left. Any other change to a departure clears the mark. Earlier auto-departs are marked by
+  the migration where the departure equals the event's end time or the arrival.
 - The desk-refund count on Analytics now uses the same "standing refund" rule as the desk itself
   (`PaymentCorrection::standingDeskRefund()`), instead of its own copy of it.
 

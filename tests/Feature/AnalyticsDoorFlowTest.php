@@ -161,6 +161,7 @@ test('length of stay comes from recorded departures and says how many it is base
     expect(app(DoorFlowAnalytics::class)->lengthOfStay(AnalyticsPeriod::forPreset('this_month')))->toBe([
         'arrivals' => 5,
         'sample' => 3,
+        'auto_departed' => 0,
         'median_minutes' => 120,
         'average_minutes' => 143,
         'under_hour' => 1,
@@ -228,4 +229,20 @@ test('the Operations tab carries the door widgets', function () {
         ->assertSee('Most inside at once, night by night')
         ->assertSee('When people arrive')
         ->assertSee('How long people stay — This week');
+});
+
+test('a departure stamped when the event ended is left out of length of stay, and said so', function () {
+    $event = Event::factory()->create(['event_date' => '2026-11-14']);
+
+    doorVisit($event, '2026-11-14 20:00:00', '2026-11-14 21:00:00');
+    doorVisit($event, '2026-11-14 20:00:00', '2026-11-15 02:00:00', ['departed_automatically' => true]);
+
+    $stay = app(DoorFlowAnalytics::class)->lengthOfStay(AnalyticsPeriod::forPreset('this_month'));
+
+    expect($stay['sample'])->toBe(1)
+        ->and($stay['auto_departed'])->toBe(1)
+        ->and($stay['median_minutes'])->toBe(60);
+
+    expect(doorStats(LengthOfStayWidget::class)['Typical stay']->getDescription())
+        ->toBe('From 1 of 2 visits with a departure recorded · 1 marked departed when its event ended, left out');
 });
