@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Enums\DeskApprovalPurpose;
+use App\Enums\DeskPinFailureOutcome;
 use App\Exceptions\CheckInRefused;
+use App\Models\DeskPinFailure;
 use App\Models\Event;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -25,7 +28,8 @@ use Illuminate\Support\Facades\RateLimiter;
  *
  * Call it before any DB transaction, never inside one: a wrong try is
  * counted in the cache, a database table by default, and a refusal's
- * rollback would erase the count.
+ * rollback would erase the count -- and the desk_pin_failures row each
+ * wrong PIN or locked-out try writes, for Analytics.
  */
 class DeskApprovalService
 {
@@ -35,11 +39,13 @@ class DeskApprovalService
 
     /**
      * The approving Manager, once their PIN checks out. $notSaved ends each
-     * refusal's title, e.g. "check-in not saved".
+     * refusal's title, e.g. "check-in not saved". $attemptedBy is the login
+     * at the desk, recorded with a refusal. A call with $compEvent approves a
+     * comp; one without, a Desk Undo.
      *
      * @throws CheckInRefused
      */
-    public function approve(int|string|null $approverId, ?string $pin, ?string $notSaved = null, ?Event $compEvent = null): User
+    public function approve(int|string|null $approverId, ?string $pin, ?string $notSaved = null, ?Event $compEvent = null, ?User $attemptedBy = null): User
     {
         $notSaved ??= __('check-in not saved');
 
@@ -56,7 +62,17 @@ class DeskApprovalService
 
         $key = 'desk-pin:'.$approver->id;
 
+        $recordFailure = fn (DeskPinFailureOutcome $outcome): DeskPinFailure => DeskPinFailure::create([
+            'approver_id' => $approver->id,
+            'attempted_by' => $attemptedBy?->id,
+            'purpose' => $compEvent !== null ? DeskApprovalPurpose::Comp : DeskApprovalPurpose::DeskUndo,
+            'event_id' => $compEvent?->id,
+            'outcome' => $outcome,
+        ]);
+
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+            $recordFailure(DeskPinFailureOutcome::WhileLocked);
+
             throw new CheckInRefused(
                 __('Too many wrong PINs for :name — :not_saved.', ['name' => $approver->name, 'not_saved' => $notSaved]),
                 __('Try again in :minutes min, or ask another Manager to approve. Nothing was recorded or charged.', ['minutes' => (int) ceil(RateLimiter::availableIn($key) / 60)]),
@@ -65,6 +81,7 @@ class DeskApprovalService
 
         if (! filled($pin) || ! Hash::check($pin, $approver->desk_pin)) {
             RateLimiter::hit($key, self::LOCKOUT_SECONDS);
+            $recordFailure(RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS) ? DeskPinFailureOutcome::Lockout : DeskPinFailureOutcome::WrongPin);
 
             throw new CheckInRefused(
                 __('That PIN doesn’t match :name’s — :not_saved.', ['name' => $approver->name, 'not_saved' => $notSaved]),

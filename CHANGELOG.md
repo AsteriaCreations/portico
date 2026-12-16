@@ -12,6 +12,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Wrong desk PINs are recorded** in a new append-only `desk_pin_failures` ledger (migration):
+  each wrong PIN, the one that locks an approver out, and each try refused while locked, with the
+  login at the desk and whether it was for a comp or a Desk Undo. Analytics → Operations shows them
+  by approver as **Wrong desk PINs**, with lockouts and how many desk logins tried. Before this,
+  wrong tries lived only in the cache.
 - **Analytics: door discounts and price tiers** on the Revenue tab: each door discount given in the
   period with what came off entry, and visits by price tier with the average tier price. Each shows
   once the club has set one up.
