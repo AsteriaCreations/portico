@@ -2,7 +2,11 @@
 
 namespace App\Services\Analytics;
 
+use App\Enums\DeskUndoKind;
+use App\Enums\EntryCoverageSource;
 use App\Enums\MemberStatusField;
+use App\Enums\Role;
+use App\Models\PaymentCorrection;
 use App\Models\RegisterShift;
 use App\Services\RegisterShiftService;
 use App\Support\AnalyticsPeriod;
@@ -11,8 +15,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * How the staff side ran, for the Analytics page: the desk's corrections
- * and exceptions, how registers balanced by who closed them, shifts and
+ * How the staff side ran, for the Analytics page: the desk's corrections,
+ * undos and PIN approvals, how registers balanced by who closed them, shifts and
  * task lists, and conduct records. Counts and amounts only: never a
  * member's name, a reason or a note's text.
  */
@@ -34,12 +38,7 @@ class StaffAnalytics
         // into a subscription (EntryCorrectionService). A refund undone on
         // the Desk Undo screen, and the reversal row itself, aren't counted.
         $corrections = $period->constrain(DB::table('payment_corrections'), 'created_at')->whereNotNull('subscription_id');
-        $refunds = $period->constrain(DB::table('payment_corrections'), 'created_at')
-            ->whereNull('subscription_id')
-            ->whereNull('reverses_payment_correction_id')
-            ->whereNotExists(fn ($reversal) => $reversal->selectRaw('1')
-                ->from('payment_corrections as reversals')
-                ->whereColumn('reversals.reverses_payment_correction_id', 'payment_corrections.id'));
+        $refunds = $period->constrain(PaymentCorrection::query()->standingDeskRefund(), 'created_at');
         $exchanges = $period->constrain(DB::table('cash_exchanges'), 'created_at');
 
         return [
@@ -53,6 +52,83 @@ class StaffAnalytics
             'exchanges' => (clone $exchanges)->count(),
             'exchanges_cents' => Cents::of((clone $exchanges)->sum('amount')),
         ];
+    }
+
+    /**
+     * What the Desk Undo screen undid in the period, by kind, and how many
+     * of those a Manager approved with their desk PIN. A kind's money is
+     * the undo's own amount: what was handed back for a check-in,
+     * subscription or day pass, the refund taken back for a refund, and
+     * nothing for a departure.
+     *
+     * @return array{total: int, approved: int, kinds: array<string, array{count: int, cents: int}>}
+     */
+    public function deskUndos(AnalyticsPeriod $period): array
+    {
+        $rows = $period->constrain(DB::table('desk_undos'), 'created_at')
+            ->groupBy('kind')
+            ->selectRaw('kind, COUNT(*) as undos, SUM(amount) as amount, COUNT(approved_by) as approved')
+            ->get();
+
+        $kinds = collect(DeskUndoKind::cases())
+            ->mapWithKeys(fn (DeskUndoKind $kind): array => [$kind->value => ['count' => 0, 'cents' => 0]])
+            ->all();
+
+        foreach ($rows as $row) {
+            $kinds[$row->kind] = ['count' => (int) $row->undos, 'cents' => Cents::of($row->amount)];
+        }
+
+        return [
+            'total' => (int) $rows->sum('undos'),
+            'approved' => (int) $rows->sum('approved'),
+            'kinds' => $kinds,
+        ];
+    }
+
+    /**
+     * Approvals typed in with a desk PIN in the period, by approver: comps
+     * (attendance.comp_approved_by, dated when the visit was recorded, as a
+     * prepay has no arrival yet) with the entry they waived, and Desk Undos
+     * (desk_undos.approved_by). An approver below Manager can only have
+     * approved as the event's own showrunner (User::canApproveCompAt()); that
+     * goes by their role today. Most approvals first.
+     *
+     * @return Collection<int, array{name: string, as_showrunner: bool, comps: int, comp_cents: int, undos: int}>
+     */
+    public function deskApprovals(AnalyticsPeriod $period): Collection
+    {
+        $comps = $period->constrain(DB::table('attendance'), 'attendance.created_at')
+            ->where('attendance.is_training_example', false)
+            ->whereNotNull('attendance.comp_approved_by')
+            ->groupBy('attendance.comp_approved_by')
+            ->selectRaw(
+                'attendance.comp_approved_by as user_id, COUNT(*) as comps, SUM(CASE WHEN attendance.entry_covered_by = ? THEN attendance.entry_coverage ELSE 0 END) as waived',
+                [EntryCoverageSource::EventComp->value],
+            )
+            ->get()
+            ->keyBy('user_id');
+
+        $undos = $period->constrain(DB::table('desk_undos'), 'created_at')
+            ->whereNotNull('approved_by')
+            ->groupBy('approved_by')
+            ->selectRaw('approved_by as user_id, COUNT(*) as undos')
+            ->pluck('undos', 'user_id');
+
+        return DB::table('users')
+            ->whereIn('id', $comps->keys()->merge($undos->keys())->unique()->all())
+            ->get(['id', 'name', 'role'])
+            ->map(fn (object $user): array => [
+                'name' => $user->name,
+                'as_showrunner' => ! Role::from($user->role)->atLeast(Role::Manager),
+                'comps' => (int) ($comps[$user->id]->comps ?? 0),
+                'comp_cents' => Cents::of($comps[$user->id]->waived ?? 0),
+                'undos' => (int) ($undos[$user->id] ?? 0),
+            ])
+            ->sortBy([
+                fn (array $a, array $b): int => ($b['comps'] + $b['undos']) <=> ($a['comps'] + $a['undos']),
+                fn (array $a, array $b): int => strcmp($a['name'], $b['name']),
+            ])
+            ->values();
     }
 
     /**

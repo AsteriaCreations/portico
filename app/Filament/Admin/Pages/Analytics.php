@@ -12,7 +12,9 @@ use App\Filament\Admin\Widgets\CohortRetentionWidget;
 use App\Filament\Admin\Widgets\CompCostWidget;
 use App\Filament\Admin\Widgets\ConductTrendChartWidget;
 use App\Filament\Admin\Widgets\ConductWidget;
+use App\Filament\Admin\Widgets\DeskApprovalsWidget;
 use App\Filament\Admin\Widgets\DeskExceptionsWidget;
+use App\Filament\Admin\Widgets\DeskUndoWidget;
 use App\Filament\Admin\Widgets\EventComparisonWidget;
 use App\Filament\Admin\Widgets\EventTypeRollUpWidget;
 use App\Filament\Admin\Widgets\EventWeekdayRollUpWidget;
@@ -192,6 +194,8 @@ class Analytics extends Page
                 ArrivalTimesChartWidget::class,
                 LengthOfStayWidget::class,
                 DeskExceptionsWidget::class,
+                DeskUndoWidget::class,
+                DeskApprovalsWidget::class,
                 VarianceByCloserWidget::class,
                 StaffActivityWidget::class,
                 ConductWidget::class,

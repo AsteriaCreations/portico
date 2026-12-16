@@ -10,6 +10,19 @@ releases below could carry small breaking changes in a minor release.
 
 ## [Unreleased]
 
+### Added
+
+- **Analytics: Desk Undo and desk PIN approvals** on the Operations tab: what was undone by kind
+  and the money it moved, how many undos a Manager approved with a PIN, and each approver's comps
+  (with the entry waived) and undos, an event's showrunner marked as such. A new read-only
+  **Desk undos** list under Records (Manager+) shows every member's undos, filterable by kind,
+  who undid it, PIN approval and date; the tile opens it.
+
+### Changed
+
+- The desk-refund count on Analytics now uses the same "standing refund" rule as the desk itself
+  (`PaymentCorrection::standingDeskRefund()`), instead of its own copy of it.
+
 ## [1.3.0] — 2026-12-15
 
 **Training mode, Desk Undo, price tiers, and staff suggestions.** Training mode now practices on

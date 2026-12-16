@@ -1,17 +1,27 @@
 <?php
 
 use App\Enums\AddOnKind;
+use App\Enums\DeskCompAccess;
+use App\Enums\DeskPermission;
+use App\Enums\DeskUndoKind;
+use App\Enums\EntryCoverageSource;
 use App\Enums\MemberStatusField;
 use App\Enums\Role;
+use App\Filament\Admin\Resources\DeskUndos\Pages\ListDeskUndos;
 use App\Filament\Admin\Widgets\ConductTrendChartWidget;
 use App\Filament\Admin\Widgets\ConductWidget;
+use App\Filament\Admin\Widgets\DeskApprovalsWidget;
 use App\Filament\Admin\Widgets\DeskExceptionsWidget;
+use App\Filament\Admin\Widgets\DeskUndoWidget;
 use App\Filament\Admin\Widgets\StaffActivityWidget;
 use App\Filament\Admin\Widgets\VarianceByCloserWidget;
 use App\Models\AddOn;
+use App\Models\Attendance;
 use App\Models\AttendanceBehaviorNote;
 use App\Models\BehaviorNoteRetraction;
 use App\Models\CashExchange;
+use App\Models\DeskUndo;
+use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Models\MemberStatusChange;
 use App\Models\PaymentCorrection;
@@ -212,4 +222,135 @@ test('the Operations tab carries the staff and conduct widgets', function () {
         ->assertSee('Staff shifts and tasks — This week')
         ->assertSee('Conduct — This week')
         ->assertSee('Conduct trend');
+});
+
+/**
+ * A Desk Undo row as DeskUndoService writes it.
+ */
+function deskUndo(DeskUndoKind $kind, float $amount, User $undoneBy, ?User $approvedBy = null): DeskUndo
+{
+    return DeskUndo::create([
+        'member_id' => Member::factory()->create()->id,
+        'kind' => $kind,
+        'amount' => $amount,
+        'snapshot' => [],
+        'reason' => 'Rang up the wrong thing',
+        'undone_by' => $undoneBy->id,
+        'approved_by' => $approvedBy?->id,
+    ]);
+}
+
+test('a desk refund undone on the Desk Undo screen no longer counts as a refund', function () {
+    $refund = PaymentCorrection::factory()->create(['subscription_id' => null, 'old_amount_paid' => 25, 'new_amount_paid' => 0, 'subscription_amount' => 0, 'net_amount' => -25]);
+    PaymentCorrection::factory()->create(['subscription_id' => null, 'old_amount_paid' => 0, 'new_amount_paid' => 25, 'subscription_amount' => 0, 'net_amount' => 25, 'reverses_payment_correction_id' => $refund->id]);
+
+    $desk = app(StaffAnalytics::class)->deskExceptions(AnalyticsPeriod::forPreset('this_week'));
+
+    expect($desk['refunds'])->toBe(0)->and($desk['refunds_cents'])->toBe(0);
+});
+
+test('desk undos are counted by kind with their money and how many needed a PIN', function () {
+    $door = User::factory()->create(['role' => Role::Door]);
+    $manager = User::factory()->create(['role' => Role::Manager]);
+
+    deskUndo(DeskUndoKind::CheckIn, 20, $door, $manager);
+    deskUndo(DeskUndoKind::CheckIn, 15, $manager);
+    deskUndo(DeskUndoKind::Refund, 25, $door, $manager);
+    deskUndo(DeskUndoKind::Departure, 0, $door);
+    backdate(deskUndo(DeskUndoKind::Subscription, 60, $manager), '2026-10-10 20:00:00');
+
+    $undos = app(StaffAnalytics::class)->deskUndos(AnalyticsPeriod::forPreset('this_week'));
+
+    expect($undos['total'])->toBe(4)
+        ->and($undos['approved'])->toBe(2)
+        ->and($undos['kinds'])->toBe([
+            'refund' => ['count' => 1, 'cents' => 2500],
+            'check_in' => ['count' => 2, 'cents' => 3500],
+            'subscription' => ['count' => 0, 'cents' => 0],
+            'day_pass' => ['count' => 0, 'cents' => 0],
+            'departure' => ['count' => 1, 'cents' => 0],
+        ]);
+
+    $stats = staffStats(DeskUndoWidget::class);
+
+    expect($stats['Undos']->getValue())->toBe(4)
+        ->and($stats['Undos']->getDescription())->toBe('2 approved with a Manager’s PIN')
+        ->and($stats['Undos']->getUrl())->toContain('/admin/desk-undos')
+        ->and($stats['Check-in']->getDescription())->toBe('$35.00 handed back')
+        ->and($stats['Refund']->getDescription())->toBe('$25.00 of refunds taken back')
+        ->and($stats['Departure']->getDescription())->toBe('Back on site');
+});
+
+test('desk PIN approvals are grouped by approver, with comps waived and showrunners marked', function () {
+    $door = User::factory()->create(['role' => Role::Door]);
+    $manager = User::factory()->create(['name' => 'Morgan', 'role' => Role::Manager]);
+    $showrunner = User::factory()->create(['name' => 'Riley', 'role' => Role::Showrunner]);
+
+    // Morgan: two comps (one waived $20, one already covered by a
+    // subscription, so nothing waived) and one undo.
+    Attendance::factory()->create(['comp_approved_by' => $manager->id, 'entry_covered_by' => EntryCoverageSource::EventComp, 'entry_coverage' => 20]);
+    Attendance::factory()->create(['comp_approved_by' => $manager->id, 'entry_covered_by' => EntryCoverageSource::RegularSubscription, 'entry_coverage' => 20]);
+    deskUndo(DeskUndoKind::CheckIn, 20, $door, $manager);
+    // Riley: one comp at their own event.
+    Attendance::factory()->create(['comp_approved_by' => $showrunner->id, 'entry_covered_by' => EntryCoverageSource::EventComp, 'entry_coverage' => 15]);
+    // Not counted: a training example, and a comp from last month.
+    Attendance::factory()->create(['comp_approved_by' => $manager->id, 'is_training_example' => true, 'entry_covered_by' => EntryCoverageSource::EventComp, 'entry_coverage' => 99]);
+    backdate(Attendance::factory()->create(['comp_approved_by' => $showrunner->id, 'entry_covered_by' => EntryCoverageSource::EventComp, 'entry_coverage' => 99]), '2026-10-10 20:00:00');
+
+    expect(app(StaffAnalytics::class)->deskApprovals(AnalyticsPeriod::forPreset('this_week'))->all())->toBe([
+        ['name' => 'Morgan', 'as_showrunner' => false, 'comps' => 2, 'comp_cents' => 2000, 'undos' => 1],
+        ['name' => 'Riley', 'as_showrunner' => true, 'comps' => 1, 'comp_cents' => 1500, 'undos' => 0],
+    ]);
+
+    $stats = staffStats(DeskApprovalsWidget::class);
+
+    expect($stats['Morgan']->getValue())->toBe(3)
+        ->and($stats['Morgan']->getDescription())->toBe('2 comps, $20.00 waived · 1 undo')
+        ->and($stats['Riley (showrunner)']->getDescription())->toBe('1 comp, $15.00 waived');
+});
+
+test('the undo and approval widgets stay away for a club that has never used them', function () {
+    expect(DeskUndoWidget::canView())->toBeFalse()
+        ->and(DeskApprovalsWidget::canView())->toBeFalse();
+
+    MembershipSetting::current()->update(['desk_undo_enabled' => true, 'desk_undo_access' => DeskPermission::WithApproval]);
+
+    expect(DeskUndoWidget::canView())->toBeTrue()
+        ->and(DeskApprovalsWidget::canView())->toBeTrue();
+});
+
+test('the undo and approval widgets still show past records once the features are off', function () {
+    deskUndo(DeskUndoKind::Departure, 0, auth()->user(), auth()->user());
+
+    expect(DeskUndoWidget::canView())->toBeTrue()
+        ->and(DeskApprovalsWidget::canView())->toBeTrue();
+});
+
+test('the Desk undos list shows every member\'s undos to a Manager, filterable by PIN approval', function () {
+    $door = User::factory()->create(['role' => Role::Door]);
+    $approved = deskUndo(DeskUndoKind::CheckIn, 20, $door, auth()->user());
+    $own = deskUndo(DeskUndoKind::Departure, 0, auth()->user());
+
+    $this->get('/admin/desk-undos')->assertSuccessful();
+
+    Livewire::test(ListDeskUndos::class)
+        ->assertCanSeeTableRecords([$approved, $own])
+        ->filterTable('approved', true)
+        ->assertCanSeeTableRecords([$approved])
+        ->assertCanNotSeeTableRecords([$own]);
+});
+
+test('the Desk undos list is Manager+ only', function () {
+    $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]))
+        ->get('/admin/desk-undos')
+        ->assertForbidden();
+});
+
+test('the Operations tab carries the undo and approval widgets once in use', function () {
+    MembershipSetting::current()->update(['desk_undo_enabled' => true, 'desk_comp_access' => DeskCompAccess::AnyReasonWithApproval]);
+
+    $this->get('/admin/analytics?tab=operations')
+        ->assertSuccessful()
+        ->assertSee('Undone at the desk — This week')
+        ->assertSee('Approved with a desk PIN — This week');
 });
