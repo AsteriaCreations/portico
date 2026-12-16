@@ -10,10 +10,35 @@ releases below could carry small breaking changes in a minor release.
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-15
+
+**Training mode, Desk Undo, price tiers, and staff suggestions.** Training mode now practices on
+copies of real events with made-up members for every situation at the door, and has its own cash
+box, so a trainee can run a whole night without touching anything real. A new Desk Undo screen takes
+back a desk mistake: a refund, a departure, a subscription or day-pass sale, or a whole check-in.
+Comp and Desk Undo reach is set once for the club, with a Manager's (or, optionally, the event
+showrunner's) desk PIN approving what a Door login can't do alone. Events can have named price tiers
+and can opt out of subscription coverage. Staff can suggest improvements and vote on them. Also: a
+minimum number of visits before bringing a guest, an optional drop before closing the box,
+automatic archiving of past events, bulk uploads for the Comp List, skills, staffing and task lists,
+Managers issuing vouchers, a tidier navigation rail with one **Club setup** entry, and US spelling
+throughout. The nightly backup no longer runs out of memory after writing the dump.
+
+**Upgrading from 1.2.0:** run `scripts/deploy.ps1` without `-SkipNpm` or `-SkipMigrate`: there are
+18 new migrations, and the desk's new views need `npm run build` for their styles.
+`composer install --no-dev` brings in Laravel 13.46, Filament 5.12.5 and Livewire 4.4.12, with no new
+packages. PHP stays at 8.4.27 or later. No new `.env` keys. A limited analyst account needs the new
+`event_price_bands` grant (`docs/DEPLOYMENT.md` §4a). Every new flag is off by default: Desk Undo,
+*Require a drop before closing the box*, *Archive events automatically*, *Suggest an improvement*
+and *Showrunners approve comps at their own event*. To archive automatically, register the daily
+`scripts/run-archive-ended.bat` task (`docs/DEPLOYMENT.md`) and then turn the flag on. Changes to tell
+staff about: the setup catalogs moved under **System → Club setup** (old addresses redirect), the
+**Staff** rail group is now **My work** and **Staff admin**, and Managers can now issue vouchers.
+
 ### Added
 
 - **Practice cash box in training mode.** Training mode used to offer no cash at all unless a real box
-  was open, and Open Box only showed "simulated", so trainees could never practise taking cash. Training
+  was open, and Open Box only showed "simulated", so trainees could never practice taking cash. Training
   mode now has its own practice box: open it, take cash, record drops and other payments, and close it
   with a count that says over or short. It's kept for the session only, nothing is saved, and the
   register's real box is neither shown nor touched while training.
@@ -31,7 +56,7 @@ releases below could carry small breaking changes in a minor release.
   `members`, `attendance`, `subscriptions`; recreates `analyst_members` and `analyst_attendance`).
   Analysts reading `subscriptions` directly should add `WHERE is_training_example = 0`.
 
-- **Training mode practises on example events.** In training mode the Check-In Desk's Event picker
+- **Training mode practices on example events.** In training mode the Check-In Desk's Event picker
   offers "Practice: …" copies of the latest real event of each event type (same fees, price tiers and
   add-ons, open for check-in now) instead of tonight's events, so a trainee can't confuse practice
   with the real door. As before, nothing done in training mode is saved. The copies are refreshed
@@ -49,29 +74,28 @@ releases below could carry small breaking changes in a minor release.
   renamed *Approved by* and *Approver PIN*. Needs `migrate` (`membership_settings`).
 
 - **Access change log on each staff login.** A user's page (Users, Admin+) gains an **Access change
-  log** tab: every change to the login's role, *Comp entry at the desk*, *Desk Undo for any member* or
-  *Active* switch, from what to what, who made it and when, including the role and any non-default
+  log** tab: every change to the login's role, *Comp any reason without a PIN*, *Desk Undo for any member
+  without a PIN* or *Active* switch, from what to what, who made it and when, including the role and any non-default
   access an account was created with. Append-only, like the other audit trails; console writes
   (seeders, `data:reset`) log nothing, and `data:reset` keeps the log. Needs `migrate`
   (`user_access_changes`).
 
-- **Desk Undo for any member, per person.** On the Users page, an Admin+ picks each Door login's
-  **Desk Undo for any member**: *Not allowed* (the default, so upgrading changes nothing), *With a
-  Manager's PIN*, or *Allowed*. Granted, the login undoes like a Manager: any member checked in tonight,
-  past the undo window, voiding a paid check-in included. Under *With a Manager's PIN*, the Desk Undo
-  screen asks for **Approving Manager** and **Manager PIN** only when the undo goes past the login's own
-  reach, and the member's Desk undos tab shows *Approved by*. Needs `migrate`
-  (`users.desk_undo_access`, `desk_undos.approved_by`).
-
-- **Comp access per person, and Manager approval at the desk.** On the Users page, an Admin+ picks
-  each Door login's **Comp entry at the desk**: *Door-allowed reasons only* (the default, so upgrading
-  changes nothing), *Any reason, with a Manager's PIN*, or *Any reason*. Under *with a Manager's PIN*,
-  picking another reason shows **Approving Manager** and **Manager PIN**: a Manager+ picks their name and
-  types the 4-6 digit desk PIN they set on **My account** (their sign-in password is never typed at the
-  desk). A wrong PIN refuses the whole check-in; five wrong PINs lock that Manager's approvals for 15
-  minutes. The visit records who approved (*Comp approved by*, on the event's Attendance tab, next to a
-  new *Comp reason* column). Needs `migrate` (`users.desk_comp_access`, `users.desk_pin`,
-  `attendance.comp_approved_by`; `analyst_attendance` gains `comp_approved_by`).
+- **Comp and Desk Undo access at the desk, with a Manager's PIN.** Two new Membership Settings under
+  Check-In Desk (Admin+ changes them, Managers see them) set what every Door login may do.
+  **Comp entry at the desk**: *Door-allowed reasons only* (the default, so upgrading changes nothing),
+  *Any reason, with a Manager's PIN*, or *Any reason*. **Desk Undo for any member**: *Not allowed*
+  (the default: only the login's own last member, within the undo window), *With a Manager's PIN*, or
+  *Allowed* (undo like a Manager: any member checked in tonight, past the window, voiding a paid
+  check-in included). A trusted login can go further on its own: its Users page has *Comp any reason
+  without a PIN* and *Desk Undo for any member without a PIN* (shown for Door only). Where a PIN is
+  needed, the desk shows **Approved by** and **Approver PIN** for a comp (**Approving Manager** and
+  **Manager PIN** on Desk Undo): a Manager+ picks their name and types the 4-6 digit desk PIN they set
+  on **My account** (their sign-in password is never typed at the desk). A wrong PIN refuses the whole
+  action; five wrong PINs lock that Manager's approvals for 15 minutes. The visit records who approved
+  (*Comp approved by*, on the event's Attendance tab, next to a new *Comp reason* column), and the
+  member's Desk undos tab shows *Approved by*. Needs `migrate` (`membership_settings.desk_comp_access`
+  and `desk_undo_access`; `users.desk_comp_without_pin`, `desk_undo_without_pin` and `desk_pin`;
+  `attendance.comp_approved_by`, also in `analyst_attendance`; `desk_undos.approved_by`).
 - **Visits needed before bringing a guest:** a new Membership Settings field under Guests. A
   member can register a guest at the Check-In Desk only once they have that many arrived visits
   before tonight (tonight's doesn't count; `prior_visits` does). The desk shows "Cannot bring a
@@ -173,13 +197,6 @@ releases below could carry small breaking changes in a minor release.
 ### Changed
 
 - On-screen text and docs use US spelling throughout: "Practice on…" and "Practicing?" on the desk's training banners, "Color" and "Gray" for event timeline categories, "labeled" envelopes, a kiosk code that "wasn't recognized", and the same in the docs. The training box trait is now `PracticesCashBox`. A translation keyed on the old English needs its key updated.
-- **Comp and Desk Undo access is set once for the club.** *Comp entry at the desk* and *Desk Undo for any
-  member* moved from every Door login's Users page to Membership Settings → Check-In Desk (Admin+ changes
-  them, Managers see them), and apply to every Door login alike. The Users page keeps one switch each for
-  a trusted login: *Comp any reason without a PIN* and *Desk Undo for any member without a PIN*. The
-  upgrade migration keeps everyone's reach: a login on *Any reason* / *Allowed* gets its switch on, and
-  the club setting becomes *with a Manager's PIN* if any login had that.
-
 - CI runs the Pest suite in parallel on both SQLite and MariaDB, and a new push to a pull request
   cancels that branch's older, still-running CI run.
 - Each CI test suite is split across three runners (every third test file each). The required check names are
@@ -1748,6 +1765,9 @@ transaction fee with nothing due (see Fixed).
 - CI runs the full Pest suite on SQLite plus a `migrate:fresh --seed` smoke on MariaDB,
   the production target.
 
+[1.3.0]: https://github.com/AsteriaCreations/portico/releases/tag/v1.3.0
+[1.2.0]: https://github.com/AsteriaCreations/portico/releases/tag/v1.2.0
+[1.1.0]: https://github.com/AsteriaCreations/portico/releases/tag/v1.1.0
 [1.0.0]: https://github.com/AsteriaCreations/portico/releases/tag/v1.0.0
 [0.4.0]: https://github.com/AsteriaCreations/portico/releases/tag/v0.4.0
 [0.3.0]: https://github.com/AsteriaCreations/portico/releases/tag/v0.3.0

@@ -97,7 +97,7 @@ Owner, and live in the database rather than in git.
 
 ## 5. Taking an update
 
-Portico publishes releases as tags (`v1.1.0`, `v1.2.0`, …) with notes in
+Portico publishes releases as tags (`v1.2.0`, `v1.3.0`, …) with notes in
 [`CHANGELOG.md`](../CHANGELOG.md). Releases follow semantic versioning: a minor release can add a
 migration or need an `npm run build`, but anything that can break an existing install waits for
 a major release. **Track releases, not `main`**: `main` is where work lands between releases.
@@ -112,8 +112,8 @@ Do this on a development machine, not the server:
    git checkout main
    git pull origin main
    git fetch portico --tags
-   git switch -c update/v1.2.0
-   git merge v1.2.0
+   git switch -c update/v1.3.0
+   git merge v1.3.0
    ```
 
 3. If there are conflicts, keep your side for your own files (§3) and Portico's side for
