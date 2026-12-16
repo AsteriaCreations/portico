@@ -2,6 +2,7 @@
 
 namespace App\Services\Analytics;
 
+use App\Enums\DeskPinFailureOutcome;
 use App\Enums\DeskUndoKind;
 use App\Enums\EntryCoverageSource;
 use App\Enums\MemberStatusField;
@@ -131,6 +132,38 @@ class StaffAnalytics
             ])
             ->sortBy([
                 fn (array $a, array $b): int => ($b['comps'] + $b['undos']) <=> ($a['comps'] + $a['undos']),
+                fn (array $a, array $b): int => strcmp($a['name'], $b['name']),
+            ])
+            ->values();
+    }
+
+    /**
+     * Desk PIN approvals refused in the period, by the approver whose PIN
+     * was tried: wrong PINs (including the one that locked them out), how
+     * many times they were locked out, tries refused while locked, and from
+     * how many desk logins. Most wrong PINs first.
+     *
+     * @return Collection<int, array{name: string, wrong: int, lockouts: int, while_locked: int, logins: int}>
+     */
+    public function deskPinFailures(AnalyticsPeriod $period): Collection
+    {
+        return $period->constrain(DB::table('desk_pin_failures'), 'desk_pin_failures.created_at')
+            ->join('users', 'users.id', '=', 'desk_pin_failures.approver_id')
+            ->groupBy('users.id', 'users.name')
+            ->selectRaw(
+                'users.name as name, SUM(CASE WHEN outcome <> ? THEN 1 ELSE 0 END) as wrong, SUM(CASE WHEN outcome = ? THEN 1 ELSE 0 END) as lockouts, SUM(CASE WHEN outcome = ? THEN 1 ELSE 0 END) as while_locked, COUNT(DISTINCT attempted_by) as logins',
+                [DeskPinFailureOutcome::WhileLocked->value, DeskPinFailureOutcome::Lockout->value, DeskPinFailureOutcome::WhileLocked->value],
+            )
+            ->get()
+            ->map(fn (object $row): array => [
+                'name' => $row->name,
+                'wrong' => (int) $row->wrong,
+                'lockouts' => (int) $row->lockouts,
+                'while_locked' => (int) $row->while_locked,
+                'logins' => (int) $row->logins,
+            ])
+            ->sortBy([
+                fn (array $a, array $b): int => $b['wrong'] <=> $a['wrong'],
                 fn (array $a, array $b): int => strcmp($a['name'], $b['name']),
             ])
             ->values();

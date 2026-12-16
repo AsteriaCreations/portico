@@ -56,7 +56,7 @@ class CheckInService
         // it -- so the lockout would never engage.
         $compReason = $request->compEntry && $request->compReasonId ? CompReason::find($request->compReasonId) : null;
         $compApprover = $request->compEntry && $staff->needsApprovalToCompWith($compReason)
-            ? app(DeskApprovalService::class)->approve($request->compApproverId, $request->compApprovalPin, compEvent: $event)
+            ? app(DeskApprovalService::class)->approve($request->compApproverId, $request->compApprovalPin, compEvent: $event, attemptedBy: $staff)
             : null;
 
         return DB::transaction(function () use ($member, $event, $staff, $request, $openShift, $paymentMethod, $capacity, $compReason, $compApprover): CheckInResult {

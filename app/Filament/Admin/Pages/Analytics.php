@@ -14,6 +14,7 @@ use App\Filament\Admin\Widgets\ConductTrendChartWidget;
 use App\Filament\Admin\Widgets\ConductWidget;
 use App\Filament\Admin\Widgets\DeskApprovalsWidget;
 use App\Filament\Admin\Widgets\DeskExceptionsWidget;
+use App\Filament\Admin\Widgets\DeskPinFailuresWidget;
 use App\Filament\Admin\Widgets\DeskUndoWidget;
 use App\Filament\Admin\Widgets\DoorDiscountWidget;
 use App\Filament\Admin\Widgets\EventComparisonWidget;
@@ -200,6 +201,7 @@ class Analytics extends Page
                 DeskExceptionsWidget::class,
                 DeskUndoWidget::class,
                 DeskApprovalsWidget::class,
+                DeskPinFailuresWidget::class,
                 VarianceByCloserWidget::class,
                 StaffActivityWidget::class,
                 ConductWidget::class,

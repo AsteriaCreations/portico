@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AddOnKind;
+use App\Enums\DeskApprovalPurpose;
 use App\Enums\DeskCompAccess;
 use App\Enums\DeskPermission;
 use App\Enums\EntryCoverageSource;
@@ -13,6 +14,7 @@ use App\Models\AddOn;
 use App\Models\Attendance;
 use App\Models\Category;
 use App\Models\CompReason;
+use App\Models\DeskPinFailure;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\MembershipSetting;
@@ -232,6 +234,15 @@ test('five wrong PINs lock that Manager\'s approvals, even for the right PIN', f
 
     expect(tonightsVisit($this->event, $this->member))->toBeNull()
         ->and(sentNotifications()->map->getTitle()->values()->all())->toContain('Too many wrong PINs for Morgan Manager — check-in not saved.');
+
+    // Each refusal is kept for Analytics, past the refused check-in's
+    // rollback: four wrong, the fifth that locked, and the right PIN tried
+    // while locked.
+    expect(DeskPinFailure::query()->orderBy('id')->pluck('outcome')->map->value->all())
+        ->toBe(['wrong_pin', 'wrong_pin', 'wrong_pin', 'wrong_pin', 'lockout', 'while_locked'])
+        ->and(DeskPinFailure::query()->first()->only(['approver_id', 'attempted_by', 'event_id']))
+        ->toBe(['approver_id' => $this->manager->id, 'attempted_by' => auth()->id(), 'event_id' => $this->event->id])
+        ->and(DeskPinFailure::query()->first()->purpose)->toBe(DeskApprovalPurpose::Comp);
 
     RateLimiter::clear('desk-pin:'.$this->manager->id);
 });

@@ -205,7 +205,7 @@ class DeskUndoService
         // Before the transaction, like the settings read below: a wrong PIN
         // is counted in the cache, which a rollback would erase.
         $approver = $this->needsApproval($member, $keys, $by)
-            ? $this->approvals->approve($approverId, $approvalPin, __('nothing undone'))
+            ? $this->approvals->approve($approverId, $approvalPin, __('nothing undone'), attemptedBy: $by)
             : null;
 
         // Read before the transaction: lockForAdmission() has to be its

@@ -26,7 +26,7 @@ disagree, the migration wins, and this page needs fixing.
    `ban_exceptions`, `member_status_changes`, `member_username_changes`,
    `attendance_behavior_notes`, `behavior_note_retractions`, `miscellaneous_payments`, `add_on_day_passes`,
    `attendance_add_ons`, `attendance_discounts`, `member_paperwork`, `watchlist_reviews`, `payment_corrections`,
-   `payment_method_corrections`, `visit_removals`, `desk_undos`, `instructor_payouts`, `register_drops`, `cash_exchanges`, `user_access_changes`.
+   `payment_method_corrections`, `visit_removals`, `desk_undos`, `desk_pin_failures`, `instructor_payouts`, `register_drops`, `cash_exchanges`, `user_access_changes`.
    The one exception: Desk Undo deletes an `add_on_day_passes` row sold by mistake (while its
    shift is open), keeping a full copy in `desk_undos.snapshot`.
 5. **Attendance rows are price snapshots.** Each row stores what was charged that night.
@@ -218,6 +218,7 @@ automatically after an event to comp-listed members who arrived (`comp_reasons.g
 | `payment_method_corrections` | A visit's payment method fixed at the desk, amount unchanged (`old_payment_method` → `new_payment_method`); the visit row itself now carries the new method | `amount` (informational; already in the visit's `amount_paid`) |
 | `visit_removals` | A deleted visit, a copy of what it had paid | `amount_paid` |
 | `desk_undos` | One activity taken back on the Desk Undo screen: `kind` = `refund`, `departure`, `subscription`, `day_pass` or `check_in`; `snapshot` (JSON) is the undone row as it was; `reason`, `undone_by`, `register_shift_id` | `amount` (money handed back, or collected again for an undone refund), `payment_method`, `approved_by` (the Manager whose desk PIN approved it, when needed) |
+| `desk_pin_failures` | A desk PIN approval refused: `approver_id` (whose PIN was tried), `purpose` = `comp` or `desk_undo`, `outcome` = `wrong_pin`, `lockout` (the wrong PIN that locked them out) or `while_locked` (refused unchecked while locked) | `attempted_by` (the login at the desk), `event_id` (a comp's event). The lockout itself runs on the cache; this is only its record. |
 | `instructor_payouts` | Cash paid to an event's instructor out of the drawer (signed; corrections are further rows) | `amount` (`calculated_amount` = what the rule suggested) |
 | `register_drops` | Cash taken out of the drawer mid-shift | `amount` |
 | `cash_exchanges` | Cash handed out of the drawer to someone who paid the same electronically (e.g. Venmo for change). Not revenue (signed; corrections are further rows) | `amount` = cash out; `amount + fee` = received by `payment_method` |
