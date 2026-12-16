@@ -1,7 +1,5 @@
 <?php
 
-use App\Enums\DeskCompAccess;
-use App\Enums\DeskPermission;
 use App\Enums\Role;
 use App\Enums\UserAccessField;
 use App\Filament\Admin\Resources\Users\Pages\CreateUser;
@@ -25,8 +23,8 @@ test('changing a login\'s role, desk access and Active switch on the Users page 
 
     Livewire::test(EditUser::class, ['record' => $this->door->getRouteKey()])
         ->fillForm([
-            'desk_comp_access' => DeskCompAccess::AnyReason->value,
-            'desk_undo_access' => DeskPermission::WithApproval->value,
+            'desk_comp_without_pin' => true,
+            'desk_undo_without_pin' => true,
         ])
         ->call('save')
         ->assertHasNoFormErrors()
@@ -38,8 +36,8 @@ test('changing a login\'s role, desk access and Active switch on the Users page 
 
     expect($rows)->toHaveCount(4)
         ->and($rows->every(fn ($row) => $row->changed_by === $this->admin->id))->toBeTrue()
-        ->and([$rows['desk_comp_access']->old_value, $rows['desk_comp_access']->new_value])->toBe(['door_allowed_only', 'any_reason'])
-        ->and([$rows['desk_undo_access']->old_value, $rows['desk_undo_access']->new_value])->toBe(['not_allowed', 'with_approval'])
+        ->and([$rows['desk_comp_without_pin']->old_value, $rows['desk_comp_without_pin']->new_value])->toBe(['0', '1'])
+        ->and([$rows['desk_undo_without_pin']->old_value, $rows['desk_undo_without_pin']->new_value])->toBe(['0', '1'])
         ->and([$rows['role']->old_value, $rows['role']->new_value])->toBe(['door', 'manager'])
         ->and([$rows['active']->old_value, $rows['active']->new_value])->toBe(['1', '0']);
 });
@@ -63,7 +61,7 @@ test('creating an account logs its role, and any access beyond the defaults', fu
             'email' => 'new-door@example.test',
             'password' => 'Correct-Horse-9!',
             'role' => Role::Door->value,
-            'desk_comp_access' => DeskCompAccess::AnyReasonWithApproval->value,
+            'desk_comp_without_pin' => true,
         ])
         ->call('create')
         ->assertHasNoFormErrors();
@@ -72,7 +70,7 @@ test('creating an account logs its role, and any access beyond the defaults', fu
 
     expect($created->accessChanges()->get()->map(fn ($row) => [$row->field, $row->old_value, $row->new_value])->sortBy(fn ($row) => $row[0]->value)->values()->all())
         ->toBe([
-            [UserAccessField::DeskCompAccess, null, 'with_approval'],
+            [UserAccessField::DeskCompWithoutPin, null, '1'],
             [UserAccessField::Role, null, 'door'],
         ]);
 });
@@ -113,4 +111,18 @@ test('the user\'s page lists the changes with readable labels', function () {
         ->assertSee('Not allowed')
         ->assertSee("With a Manager's PIN")
         ->assertSee($this->admin->name);
+});
+
+test('rows logged before the per-person settings were retired still read', function () {
+    $row = UserAccessChange::factory()->create([
+        'user_id' => $this->door->id,
+        'changed_by' => $this->admin->id,
+        'field' => UserAccessField::DeskCompAccess,
+        'old_value' => 'door_allowed_only',
+        'new_value' => 'with_approval',
+    ]);
+
+    expect($row->fresh()->field->getLabel())->toBe('Comp entry at the desk')
+        ->and($row->field->displayValue('with_approval'))->toBe("Any reason, with a Manager's PIN")
+        ->and($row->field->isCurrent())->toBeFalse();
 });

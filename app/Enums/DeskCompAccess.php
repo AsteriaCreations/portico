@@ -5,11 +5,11 @@ namespace App\Enums;
 use Filament\Support\Contracts\HasLabel;
 
 /**
- * Which comp reasons one Door-or-above login below Manager may use at the
- * Check-In Desk (users.desk_comp_access). Manager+ may always use every
- * active reason; a reason an Admin marked door_allowed is open to all Door
- * staff whatever this says. Set per person on the Users page, so a club can
- * trust its strongest desk staff without making them Managers.
+ * Which comp reasons Door logins below Manager may use at the Check-In Desk
+ * (membership_settings.desk_comp_access, one setting for the whole club on
+ * Membership Settings). Manager+ may always use every active reason, and so
+ * may a Door login trusted with users.desk_comp_without_pin; a reason an
+ * Admin marked door_allowed is open to all Door staff whatever this says.
  */
 enum DeskCompAccess: string implements HasLabel
 {

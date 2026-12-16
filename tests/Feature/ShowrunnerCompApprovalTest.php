@@ -45,9 +45,9 @@ beforeEach(function () {
     ]);
     $this->showrunner->forceFill(['desk_pin' => '2580'])->save();
 
-    MembershipSetting::current()->update(['showrunner_comp_approval_enabled' => true]);
+    MembershipSetting::current()->update(['showrunner_comp_approval_enabled' => true, 'desk_comp_access' => DeskCompAccess::AnyReasonWithApproval]);
 
-    $this->door = User::factory()->create(['active' => true, 'role' => Role::Door, 'desk_comp_access' => DeskCompAccess::AnyReasonWithApproval]);
+    $this->door = User::factory()->create(['active' => true, 'role' => Role::Door]);
 });
 
 /**

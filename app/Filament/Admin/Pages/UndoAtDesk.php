@@ -26,7 +26,7 @@ use UnitEnum;
 /**
  * The Desk Undo screen: take back a desk refund, a departure, a sale or a
  * whole check-in done by mistake. Door+ sees only the last member they served; Manager+ can pick
- * any member, and so can a Door login whose users.desk_undo_access gives it
+ * any member, and so can a Door login whose undo access (User::deskUndoAccess()) gives it
  * that reach -- under "With a Manager's PIN", a Manager approves on the spot. The rules and the writes live in DeskUndoService; this page
  * resolves the member server-side, shows what can be undone, collects the
  * reason, and re-checks the gate.

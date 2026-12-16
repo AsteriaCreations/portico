@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Pages;
 
+use App\Enums\DeskCompAccess;
+use App\Enums\DeskPermission;
 use App\Enums\Role;
 use App\Filament\Concerns\TranslatesPageLabels;
 use App\Models\Category;
@@ -79,6 +81,8 @@ class MembershipSettings extends Page
             'checkin_close_minutes_same_day',
             'first_visit_after_close_enabled',
             'desk_refund_window_minutes',
+            'desk_comp_access',
+            'desk_undo_access',
             'auto_archive_events_after_days',
             'kiosk_show_code_seconds',
             'kiosk_result_seconds',
@@ -425,6 +429,19 @@ class MembershipSettings extends Page
                                 'username' => __('Username'),
                             ])
                             ->required(),
+                        // Admin+ (manage-desk-access); read-only for a Manager.
+                        Select::make('desk_comp_access')
+                            ->label('Comp entry at the desk')
+                            ->helperText(__("Which comp reasons Door staff may use at the Check-In Desk. Door-allowed reasons (Comp Reasons) are always open to them. With a Manager's PIN: any other reason needs a Manager, or tonight's showrunner where allowed, to type their desk PIN on the spot, and the visit records who approved. Managers and up can always comp; a trusted Door login can be let comp any reason without a PIN on its Users page."))
+                            ->options(DeskCompAccess::class)
+                            ->required()
+                            ->disabled(fn (): bool => ! Gate::allows('manage-desk-access')),
+                        Select::make('desk_undo_access')
+                            ->label('Desk Undo for any member')
+                            ->helperText(__("Whether Door staff can undo like a Manager on the Desk Undo screen: for any member checked in tonight, and past the undo window, voiding a paid check-in included. Not allowed: only their own last member, within the window. With a Manager's PIN: a Manager types their desk PIN on the spot, and the undo records who approved. Managers and up always can; a trusted Door login can be let do it without a PIN on its Users page."))
+                            ->options(DeskPermission::class)
+                            ->required()
+                            ->disabled(fn (): bool => ! Gate::allows('manage-desk-access')),
                         TextInput::make('default_opening_float')
                             ->label('Default cash drawer opening float')
                             ->helperText(__('Pre-fills the "opening count" field when a Door+ user opens a new cashbox shift. Leave blank to not pre-fill anything.'))
@@ -587,6 +604,9 @@ class MembershipSettings extends Page
                     unset($state['org_name'], $state['org_logo_path']);
                 }
                 // Read-only for a Manager; same server-side re-check.
+                if (! Gate::allows('manage-desk-access')) {
+                    unset($state['desk_comp_access'], $state['desk_undo_access']);
+                }
                 if (! Gate::allows('manage-house-policy')) {
                     foreach (MembershipSetting::HOUSE_POLICY_SITUATIONS as $situation) {
                         unset($state["house_policy_{$situation}_headline"], $state["house_policy_{$situation}_instructions"]);

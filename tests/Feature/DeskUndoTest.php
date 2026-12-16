@@ -218,8 +218,9 @@ test('an undo needs a reason and the flag', function () {
         ->and(DeskUndo::count())->toBe(0);
 });
 
-test('the gates are Door+ and Manager+, only with the flag on', function (Role $role, bool $door, bool $any, DeskPermission $access = DeskPermission::NotAllowed) {
-    $user = User::factory()->create(['role' => $role, 'desk_undo_access' => $access]);
+test('the gates are Door+ and Manager+, only with the flag on', function (Role $role, bool $door, bool $any, DeskPermission $access = DeskPermission::NotAllowed, bool $ownSwitch = false) {
+    MembershipSetting::current()->update(['desk_undo_access' => $access]);
+    $user = User::factory()->create(['role' => $role, 'desk_undo_without_pin' => $ownSwitch]);
 
     expect(Gate::forUser($user)->allows('undo-desk-activity'))->toBe($door)
         ->and(Gate::forUser($user)->allows('undo-desk-activity-any-member'))->toBe($any);
@@ -233,6 +234,7 @@ test('the gates are Door+ and Manager+, only with the flag on', function (Role $
     'Door, Allowed' => [Role::Door, true, true, DeskPermission::Allowed],
     'Door, with a PIN' => [Role::Door, true, true, DeskPermission::WithApproval],
     'Volunteer, Allowed' => [Role::Volunteer, false, false, DeskPermission::Allowed],
+    'Door, own switch' => [Role::Door, true, true, DeskPermission::NotAllowed, true],
     [Role::Manager, true, true],
     [Role::Owner, true, true],
 ]);
@@ -313,7 +315,7 @@ describe('per-person Desk Undo access', function () {
     });
 
     test('Allowed: Door undoes for any member and past the window, with no PIN', function () {
-        $this->door->updateQuietly(['desk_undo_access' => DeskPermission::Allowed]);
+        MembershipSetting::current()->update(['desk_undo_access' => DeskPermission::Allowed]);
         PaymentCorrection::query()->update(['created_at' => now()->subHours(2)]);
         $service = app(DeskUndoService::class);
 
@@ -327,7 +329,7 @@ describe('per-person Desk Undo access', function () {
     });
 
     test('with a PIN: needed only past Door\'s own reach, refused without it, recorded with it', function () {
-        $this->door->updateQuietly(['desk_undo_access' => DeskPermission::WithApproval]);
+        MembershipSetting::current()->update(['desk_undo_access' => DeskPermission::WithApproval]);
         $service = app(DeskUndoService::class);
 
         expect($service->memberRefusal($this->member, $this->door))->toBeNull()
@@ -363,7 +365,7 @@ describe('per-person Desk Undo access', function () {
     });
 
     test('on the screen, a Door login with a PIN picks any member and a Manager approves', function () {
-        $this->door->updateQuietly(['desk_undo_access' => DeskPermission::WithApproval]);
+        MembershipSetting::current()->update(['desk_undo_access' => DeskPermission::WithApproval]);
 
         $screen = Livewire::test(UndoAtDesk::class)
             ->assertFormFieldVisible('member_id')

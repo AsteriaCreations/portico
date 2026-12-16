@@ -2,8 +2,6 @@
 
 namespace App\Filament\Admin\Resources\Users\Schemas;
 
-use App\Enums\DeskCompAccess;
-use App\Enums\DeskPermission;
 use App\Enums\Role;
 use App\Models\Member;
 use App\Models\User;
@@ -65,22 +63,16 @@ class UserForm
                     ->default(Role::Door)
                     ->live()
                     ->required(),
-                // Only Door picks this: below it nobody comps, and Manager+
-                // always may (User::canCompWith()).
-                Select::make('desk_comp_access')
-                    ->label('Comp entry at the desk')
-                    ->options(DeskCompAccess::class)
-                    ->default(DeskCompAccess::DoorAllowedOnly)
-                    ->required()
-                    ->helperText(__("Which comp reasons this person may use at the Check-In Desk. Door-allowed reasons (Comp Reasons) are open to every Door login. With a Manager's PIN, any other reason needs a Manager to type their desk PIN on the spot; the visit records who approved."))
+                // Only Door: below it nobody comps or undoes, and Manager+
+                // always may. Every other Door login follows the club's own
+                // setting on Membership Settings (User::deskCompAccess()).
+                Toggle::make('desk_comp_without_pin')
+                    ->label('Comp any reason without a PIN')
+                    ->helperText(__("Lets this person comp with any active reason at the Check-In Desk on their own, like a Manager. Off: they follow the club's \"Comp entry at the desk\" setting (Membership Settings), the same as every Door login."))
                     ->visible(fn (Get $get): bool => $get('role') === Role::Door->value || $get('role') === Role::Door),
-                // Door only, likewise: Manager+ always has this reach.
-                Select::make('desk_undo_access')
-                    ->label('Desk Undo for any member')
-                    ->options(DeskPermission::class)
-                    ->default(DeskPermission::NotAllowed)
-                    ->required()
-                    ->helperText(__("Whether this person can undo like a Manager on the Desk Undo screen: for any member checked in tonight, and past the undo window — including voiding a paid check-in. Not allowed: only their own last member, within the window. With a Manager's PIN: a Manager types their desk PIN on the spot, and the undo records who approved."))
+                Toggle::make('desk_undo_without_pin')
+                    ->label('Desk Undo for any member without a PIN')
+                    ->helperText(__("Lets this person undo like a Manager on the Desk Undo screen on their own: for any member checked in tonight, past the undo window, voiding a paid check-in included. Off: they follow the club's \"Desk Undo for any member\" setting (Membership Settings)."))
                     ->visible(fn (Get $get): bool => $get('role') === Role::Door->value || $get('role') === Role::Door),
                 Select::make('member_id')
                     ->label('Linked member')

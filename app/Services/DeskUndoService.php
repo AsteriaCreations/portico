@@ -148,7 +148,7 @@ class DeskUndoService
     /**
      * Whether undoing these activities for this member needs a Manager's
      * desk PIN: only for a login under "With a Manager's PIN"
-     * (users.desk_undo_access), and only when it reaches past a Door login's
+     * (User::deskUndoAccess()), and only when it reaches past a Door login's
      * own limits -- another member than its last one, or something older
      * than the undo window.
      *

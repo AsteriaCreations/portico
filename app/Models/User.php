@@ -21,7 +21,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'email', 'contact_email', 'email_opt_in', 'colorblind_palette', 'password', 'role', 'desk_comp_access', 'desk_undo_access', 'active', 'member_id', 'default_register_id', 'must_change_password'])]
+#[Fillable(['name', 'email', 'contact_email', 'email_opt_in', 'colorblind_palette', 'password', 'role', 'desk_comp_without_pin', 'desk_undo_without_pin', 'active', 'member_id', 'default_register_id', 'must_change_password'])]
 #[Hidden(['password', 'desk_pin', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -36,8 +36,8 @@ class User extends Authenticatable implements FilamentUser
      */
     protected $attributes = [
         'email_opt_in' => true,
-        'desk_comp_access' => 'door_allowed_only',
-        'desk_undo_access' => 'not_allowed',
+        'desk_comp_without_pin' => false,
+        'desk_undo_without_pin' => false,
     ];
 
     public function canAccessPanel(Panel $panel): bool
@@ -56,8 +56,8 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
-            'desk_comp_access' => DeskCompAccess::class,
-            'desk_undo_access' => DeskPermission::class,
+            'desk_comp_without_pin' => 'boolean',
+            'desk_undo_without_pin' => 'boolean',
             'desk_pin' => 'hashed',
             'active' => 'boolean',
             'must_change_password' => 'boolean',
@@ -141,9 +141,38 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Which comp reasons this login reaches at the desk: every one for
+     * Manager+ or a Door login trusted to comp without a PIN
+     * (desk_comp_without_pin), otherwise the club's own setting
+     * (membership_settings.desk_comp_access), the same for every Door login.
+     */
+    public function deskCompAccess(): DeskCompAccess
+    {
+        if ($this->role->atLeast(Role::Manager) || $this->desk_comp_without_pin) {
+            return DeskCompAccess::AnyReason;
+        }
+
+        return MembershipSetting::current()->desk_comp_access;
+    }
+
+    /**
+     * How far this login undoes at the desk, as deskCompAccess() does for
+     * comps: Manager+ or a trusted login (desk_undo_without_pin) always may,
+     * otherwise the club's setting (membership_settings.desk_undo_access).
+     */
+    public function deskUndoAccess(): DeskPermission
+    {
+        if ($this->role->atLeast(Role::Manager) || $this->desk_undo_without_pin) {
+            return DeskPermission::Allowed;
+        }
+
+        return MembershipSetting::current()->desk_undo_access;
+    }
+
+    /**
      * Whether this login may comp an entry with $reason at the desk on its
      * own: Manager+ with any reason, Door with an active door-allowed reason
-     * or, under "Any reason" (desk_comp_access), any active one. The
+     * or, under "Any reason" (deskCompAccess()), any active one. The
      * grant-event-comp gate builds on this.
      */
     public function canCompWith(?CompReason $reason): bool
@@ -155,7 +184,7 @@ class User extends Authenticatable implements FilamentUser
         return $this->role->atLeast(Role::Door)
             && $reason !== null
             && $reason->active
-            && ($reason->door_allowed || $this->desk_comp_access === DeskCompAccess::AnyReason);
+            && ($reason->door_allowed || $this->deskCompAccess() === DeskCompAccess::AnyReason);
     }
 
     /**
@@ -166,7 +195,7 @@ class User extends Authenticatable implements FilamentUser
     public function needsApprovalToCompWith(?CompReason $reason): bool
     {
         return $this->role->atLeast(Role::Door)
-            && $this->desk_comp_access === DeskCompAccess::AnyReasonWithApproval
+            && $this->deskCompAccess() === DeskCompAccess::AnyReasonWithApproval
             && $reason !== null
             && $reason->active
             && ! $this->canCompWith($reason);
@@ -175,12 +204,11 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Whether this login undoes like a Manager on its own: any member, any
      * time tonight (DeskUndoService). Manager+, or Door under "Allowed"
-     * (users.desk_undo_access).
+     * (deskUndoAccess()).
      */
     public function hasManagerUndoReach(): bool
     {
-        return $this->role->atLeast(Role::Manager)
-            || ($this->role->atLeast(Role::Door) && $this->desk_undo_access === DeskPermission::Allowed);
+        return $this->role->atLeast(Role::Door) && $this->deskUndoAccess() === DeskPermission::Allowed;
     }
 
     /**
@@ -190,8 +218,7 @@ class User extends Authenticatable implements FilamentUser
     public function mayUndoWithApproval(): bool
     {
         return $this->role->atLeast(Role::Door)
-            && ! $this->hasManagerUndoReach()
-            && $this->desk_undo_access === DeskPermission::WithApproval;
+            && $this->deskUndoAccess() === DeskPermission::WithApproval;
     }
 
     /**
