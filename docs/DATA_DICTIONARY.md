@@ -131,7 +131,8 @@ table.**
 |---|---|
 | `is_training_example` | True for a practice visit by a training-mode example member on a practice event, rebuilt each time someone enters training mode. Never real money. **Leave them out:** `WHERE is_training_example = 0` (`analyst_attendance` already does). |
 | `checked_in_at` | When they arrived. **NULL = prepaid or comp-listed but not (yet) arrived.** Filter `checked_in_at IS NOT NULL` for "attended". |
-| `departed_at` | When staff recorded them leaving (not always recorded). |
+| `departed_at` | When they left (not always recorded): recorded by staff, or stamped at the event's end by auto-depart. |
+| `departed_automatically` | True when `events:depart-ended` stamped `departed_at` (the event's end, not when they left), so Analytics leaves it out of length of stay. Any other change to `departed_at` clears it. Rows from before the column were marked where `departed_at` equals the event's `ends_at` or the arrival. |
 | `entry_fee` | The event's entry fee at the time, or the price tier's price on a tiered event. |
 | `price_band_id`, `price_band_name` | The price tier the visit was sold at (→ `event_price_bands`), and its name then. Both NULL on an event without tiers. `price_band_id` goes NULL if the tier is later deleted, and the name stays. Comp List visits record the event's cheapest tier. |
 | `entry_coverage` | How much of `entry_fee` was waived. |

@@ -138,6 +138,55 @@ class AttendanceAnalytics
     }
 
     /**
+     * Door discounts given, by the name snapshotted on the visit, with what
+     * actually came off entry (attendance_discounts.amount, which is less
+     * than the discount's own amount when less entry was owed). Windowed on
+     * when it was given, like add-on sales.
+     *
+     * @return Collection<int, array{name: string, given: int, off_cents: int}>
+     */
+    public function doorDiscounts(AnalyticsPeriod $period): Collection
+    {
+        $query = DB::table('attendance_discounts')
+            ->join('attendance', 'attendance.id', '=', 'attendance_discounts.attendance_id')
+            ->where('attendance.is_training_example', false)
+            ->groupBy('attendance_discounts.name')
+            ->orderBy('attendance_discounts.name')
+            ->selectRaw('attendance_discounts.name as name, COUNT(*) as given, SUM(attendance_discounts.amount) as off');
+
+        return $period->constrain($query, 'attendance_discounts.created_at')->get()->map(fn (object $row): array => [
+            'name' => $row->name,
+            'given' => (int) $row->given,
+            'off_cents' => Cents::of($row->off),
+        ]);
+    }
+
+    /**
+     * Arrived visits sold at a named price tier, by the tier name
+     * snapshotted on the visit, with the average tier price (entry_fee, the
+     * price before any subscription, comp, discount or voucher). Most visits
+     * first.
+     *
+     * @return Collection<int, array{name: string, visits: int, average_price_cents: int}>
+     */
+    public function priceTiers(AnalyticsPeriod $period): Collection
+    {
+        $query = DB::table('attendance')
+            ->where('is_training_example', false)
+            ->whereNotNull('price_band_name')
+            ->groupBy('price_band_name')
+            ->orderByDesc('visits')
+            ->orderBy('price_band_name')
+            ->selectRaw('price_band_name as name, COUNT(*) as visits, SUM(entry_fee) as fees');
+
+        return $period->constrain($query, 'checked_in_at')->get()->map(fn (object $row): array => [
+            'name' => $row->name,
+            'visits' => (int) $row->visits,
+            'average_price_cents' => intdiv(Cents::of($row->fees), max(1, (int) $row->visits)),
+        ]);
+    }
+
+    /**
      * @return array{name: string, visits: int, revenue_cents: int}
      */
     private function visitRow(object $row): array

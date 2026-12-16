@@ -7,6 +7,7 @@ use App\Models\CommandRun;
 use App\Models\Event;
 use App\Models\MembershipSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 
 uses(RefreshDatabase::class);
 
@@ -31,6 +32,7 @@ test('everyone still on site is departed at the event\'s end time once the buffe
     $this->artisan('events:depart-ended')->assertSuccessful();
 
     expect($attendance->fresh()->departed_at->equalTo($event->ends_at))->toBeTrue()
+        ->and($attendance->fresh()->departed_automatically)->toBeTrue()
         ->and(CommandRun::firstWhere('command', 'events:depart-ended')?->last_success_at)->not->toBeNull();
 });
 
@@ -83,4 +85,43 @@ test('a workday event is left for staff to depart, since its reward is paid on h
     $this->artisan('events:depart-ended')->assertSuccessful();
 
     expect($attendance->fresh()->departed_at)->toBeNull();
+});
+
+test('any other change to the departure clears the automatic mark', function () {
+    $event = endedEvent(90);
+    $attendance = Attendance::factory()->for($event)->create(['checked_in_at' => now()->subHours(4)]);
+    $this->artisan('events:depart-ended')->assertSuccessful();
+
+    // Marked back on site, then departed by staff.
+    $attendance->fresh()->update(['departed_at' => null]);
+    expect($attendance->fresh()->departed_automatically)->toBeFalse();
+
+    $attendance->fresh()->update(['departed_at' => now()]);
+    expect($attendance->fresh()->departed_automatically)->toBeFalse();
+});
+
+test('an edit that leaves the departure alone keeps the automatic mark', function () {
+    $event = endedEvent(90);
+    $attendance = Attendance::factory()->for($event)->create(['checked_in_at' => now()->subHours(4)]);
+    $this->artisan('events:depart-ended')->assertSuccessful();
+
+    $attendance->fresh()->update(['notes' => 'Left a jacket']);
+
+    expect($attendance->fresh()->departed_automatically)->toBeTrue();
+});
+
+test('the migration marks earlier auto-departs by their stamp, and only those', function () {
+    $event = endedEvent(90);
+    $atEnd = Attendance::factory()->for($event)->create(['checked_in_at' => now()->subHours(4), 'departed_at' => $event->ends_at]);
+    $late = Attendance::factory()->for($event)->create(['checked_in_at' => now()->subMinutes(30), 'departed_at' => now()->subMinutes(30)]);
+    $byStaff = Attendance::factory()->for($event)->create(['checked_in_at' => now()->subHours(4), 'departed_at' => now()->subHours(3)]);
+
+    $migration = require database_path('migrations/2026_12_17_120000_add_departed_automatically_to_attendance_table.php');
+    $migration->down();
+    $migration->up();
+
+    expect($atEnd->fresh()->departed_automatically)->toBeTrue()
+        ->and($late->fresh()->departed_automatically)->toBeTrue()
+        ->and($byStaff->fresh()->departed_automatically)->toBeFalse()
+        ->and(Schema::getColumnListing('analyst_attendance'))->toContain('departed_automatically');
 });

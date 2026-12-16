@@ -49,7 +49,10 @@ class DepartEndedEvents extends Command
             ->get();
 
         foreach ($attendances as $attendance) {
-            $attendance->update(['departed_at' => $attendance->checked_in_at->max($attendance->event->ends_at)]);
+            $attendance->update([
+                'departed_at' => $attendance->checked_in_at->max($attendance->event->ends_at),
+                'departed_automatically' => true,
+            ]);
         }
 
         $this->info("Departed: {$attendances->count()}");

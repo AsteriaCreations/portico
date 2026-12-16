@@ -174,16 +174,18 @@ class DoorFlowAnalytics
     /**
      * How long people stayed, from the visits with a recorded departure.
      * sample is how many of the period's arrivals that is, so a figure from
-     * a handful of departures reads for what it is.
+     * a handful of departures reads for what it is. A departure stamped at
+     * the event's end by events:depart-ended says when the event ended, not
+     * when the person left, so it's left out and counted in auto_departed.
      *
-     * @return array{arrivals: int, sample: int, median_minutes: ?int, average_minutes: ?int, under_hour: int, one_to_three: int, over_three: int}
+     * @return array{arrivals: int, sample: int, auto_departed: int, median_minutes: ?int, average_minutes: ?int, under_hour: int, one_to_three: int, over_three: int}
      */
     public function lengthOfStay(AnalyticsPeriod $period): array
     {
         $live = $this->visits($period)->filter(fn (object $visit): bool => $visit->checked_in_by !== null);
 
         $minutes = $live
-            ->filter(fn (object $visit): bool => $visit->departed_at !== null && $visit->departed_at >= $visit->checked_in_at)
+            ->filter(fn (object $visit): bool => $visit->departed_at !== null && ! $visit->departed_automatically && $visit->departed_at >= $visit->checked_in_at)
             ->map(fn (object $visit): int => intdiv(strtotime($visit->departed_at) - strtotime($visit->checked_in_at), 60))
             ->sort()
             ->values();
@@ -193,6 +195,7 @@ class DoorFlowAnalytics
         return [
             'arrivals' => $live->count(),
             'sample' => $count,
+            'auto_departed' => $live->filter(fn (object $visit): bool => $visit->departed_automatically)->count(),
             'median_minutes' => $count === 0 ? null : (int) round($count % 2
                 ? $minutes[intdiv($count, 2)]
                 : ($minutes[$count / 2 - 1] + $minutes[$count / 2]) / 2),
@@ -233,7 +236,7 @@ class DoorFlowAnalytics
      * event's date and, where staff checked it in, that staff login's own
      * member record. Loaded once per period.
      *
-     * @return Collection<int, object{member_id: int, checked_in_by: ?int, checked_in_at: string, departed_at: ?string, created_at: ?string, payment_method: ?string, event_date: string, staff_member_id: ?int}>
+     * @return Collection<int, object{member_id: int, checked_in_by: ?int, checked_in_at: string, departed_at: ?string, departed_automatically: bool, created_at: ?string, payment_method: ?string, event_date: string, staff_member_id: ?int}>
      */
     private function visits(AnalyticsPeriod $period): Collection
     {
@@ -250,6 +253,7 @@ class DoorFlowAnalytics
                 'attendance.checked_in_by',
                 'attendance.checked_in_at',
                 'attendance.departed_at',
+                'attendance.departed_automatically',
                 'attendance.created_at',
                 'attendance.payment_method',
                 'events.event_date',
@@ -262,6 +266,7 @@ class DoorFlowAnalytics
                 $visit->event_date = substr((string) $visit->event_date, 0, 10);
                 $visit->checked_in_at = self::dateTime($visit->checked_in_at);
                 $visit->departed_at = self::dateTime($visit->departed_at);
+                $visit->departed_automatically = (bool) $visit->departed_automatically;
                 $visit->created_at = self::dateTime($visit->created_at);
 
                 return $visit;

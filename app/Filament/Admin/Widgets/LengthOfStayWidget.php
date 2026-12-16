@@ -36,6 +36,13 @@ class LengthOfStayWidget extends StatsOverviewWidget
         $stay = app(DoorFlowAnalytics::class)->lengthOfStay($this->period());
         $basis = __('From :sample of :arrivals visits with a departure recorded', ['sample' => $stay['sample'], 'arrivals' => $stay['arrivals']]);
 
+        if ($stay['auto_departed'] > 0) {
+            $basis .= ' · '.trans_choice(
+                ':count marked departed when its event ended, left out|:count marked departed when their event ended, left out',
+                $stay['auto_departed'],
+            );
+        }
+
         if ($stay['sample'] === 0) {
             return [Stat::make(__('Typical stay'), '—')->description($basis)];
         }

@@ -57,6 +57,13 @@ class DeskExceptionsWidget extends StatsOverviewWidget
                 ->description(__(':amount refunded', ['amount' => $money($desk['refunds_cents'])]));
         }
 
+        // Door+ can always fix a visit's method, so the tile shows only once
+        // one has been fixed: no flag says whether the club uses it.
+        if ($desk['method_corrections'] > 0) {
+            $stats[] = Stat::make(__('Payment methods corrected'), $desk['method_corrections'])
+                ->description(__(':amount moved between methods', ['amount' => $money($desk['method_corrections_cents'])]));
+        }
+
         if ($settings->cash_exchanges_enabled || $desk['exchanges'] > 0) {
             $stats[] = Stat::make(__('Cash given for electronic payments'), $desk['exchanges'])
                 ->description(__(':amount in cash', ['amount' => $money($desk['exchanges_cents'])]));

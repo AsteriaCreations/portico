@@ -89,7 +89,7 @@ EVENTS
 - Comp-list due-date reminder + overdue indicator
 - Per-event comp list cost breakdown (foregone entry revenue by reason, arrived attendees only)
 - Event-ended notification (email + in-app) to Owner(s) and the assigned Showrunner, with an attendance/revenue summary (events:notify-ended, timer-driven, idempotent)
-- Auto-depart at event end: anyone still checked in is marked departed at the event's end time once its window buffer has passed, skipping overnight stays, unarrived prepays and workday events (events:depart-ended, timer-driven, flag off by default)
+- Auto-depart at event end: anyone still checked in is marked departed at the event's end time once its window buffer has passed, skipping overnight stays, unarrived prepays and workday events (events:depart-ended, timer-driven, flag off by default); such a departure is marked (`attendance.departed_automatically`) and left out of Analytics length of stay
 
 SHOWRUNNER COMP REQUESTS
 -------------------------
@@ -146,14 +146,15 @@ REPORTING & ANALYTICS
 - Event comparison for the chosen period (headcount against the usual for its type, first-timers, subscribers, comps, prepaid no-shows, revenue, revenue per head), with CSV export, plus the average night by event type and by day of the week
 - Retention: first-visit return rate (30/60/90 days), month-by-month cohort grid, guest conversion, record-to-subscriber funnel, and a lapsed-regulars list with adjustable thresholds and CSV export
 - Subscription health: new, renewed, returned and not-renewed subscribers per month with a twelve-month chart, subscriber usage against the price of a month, and members who could subscribe and haven't (with a Members list filter)
-- Door and operations: nightly peak occupancy against capacity, arrivals by hour, length of stay, and check-in channel mix (desk, kiosk, prepaid, staff self check-in, imported); peak occupancy also on the event comparison
-- Staff and conduct: desk corrections, Desk Undo by kind (with how many needed a PIN), desk PIN approvals by approver (comps with the entry waived, and undos; an event showrunner marked as such), register variance by who closed, staff shifts worked and task ticks, and conduct counts (behavior notes, bans, watchlist) with a trend
+- Door and operations: nightly peak occupancy against capacity, arrivals by hour, length of stay (leaving out departures stamped by auto-depart), and check-in channel mix (desk, kiosk, prepaid, staff self check-in, imported); peak occupancy also on the event comparison
+- Staff and conduct: desk corrections (including payment methods fixed at the desk), Desk Undo by kind (with how many needed a PIN), desk PIN approvals by approver (comps with the entry waived, and undos; an event showrunner marked as such), register variance by who closed, staff shifts worked and task ticks, and conduct counts (behavior notes, bans, watchlist) with a trend
 - Tiles that open the list behind them (first-time visitors, subscribers, a category's members, vouchers, register shifts, desk undos); a club-wide Desk undos list under Records (Manager+), filterable by kind, who undid it, PIN approval and date; Members list "First visit" filter and Subscriptions "Covers the month of" filter
 - Per-event-type and per-category breakdowns for the chosen period
 - Revenue, attendance and new-member trends by week or month (Event/Subscription/Rental/Other), each repeated as a table for screen readers
 - Voucher liability (outstanding credit owed)
 - Subscription overview (active counts + revenue)
 - Add-on revenue breakout
+- Door discounts given by discount, with what came off entry; visits by price tier, with the average tier price
 - Comp cost aggregation by reason
 - Register variance trend
 - Membership growth/composition (new members, category mix)

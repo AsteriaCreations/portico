@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[ScopedBy([TrainingExampleScope::class])]
 #[Fillable([
-    'member_id', 'event_id', 'checked_in_by', 'checked_in_at', 'departed_at',
+    'member_id', 'event_id', 'checked_in_by', 'checked_in_at', 'departed_at', 'departed_automatically',
     'entry_fee', 'price_band_id', 'price_band_name', 'entry_coverage', 'entry_covered_by', 'comp_reason_id', 'comp_approved_by',
     'voucher_coverage',
     'amount_paid', 'payment_method', 'register_shift_id', 'prepaid_ahead', 'on_behalf_note', 'notes', 'visit_note',
@@ -30,11 +30,27 @@ class Attendance extends Model
 
     protected $table = 'attendance';
 
+    /**
+     * Only events:depart-ended marks a departure as automatic, and it sets
+     * departed_automatically itself; any other change to departed_at (staff
+     * recording a departure, a refund, Desk Undo, marking someone back on
+     * site) clears it.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Attendance $attendance): void {
+            if ($attendance->isDirty('departed_at') && ! $attendance->isDirty('departed_automatically')) {
+                $attendance->departed_automatically = false;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
             'checked_in_at' => 'datetime',
             'departed_at' => 'datetime',
+            'departed_automatically' => 'boolean',
             'entry_fee' => 'decimal:2',
             'entry_coverage' => 'decimal:2',
             'entry_covered_by' => EntryCoverageSource::class,

@@ -15,6 +15,7 @@ use App\Filament\Admin\Widgets\ConductWidget;
 use App\Filament\Admin\Widgets\DeskApprovalsWidget;
 use App\Filament\Admin\Widgets\DeskExceptionsWidget;
 use App\Filament\Admin\Widgets\DeskUndoWidget;
+use App\Filament\Admin\Widgets\DoorDiscountWidget;
 use App\Filament\Admin\Widgets\EventComparisonWidget;
 use App\Filament\Admin\Widgets\EventTypeRollUpWidget;
 use App\Filament\Admin\Widgets\EventWeekdayRollUpWidget;
@@ -29,6 +30,7 @@ use App\Filament\Admin\Widgets\OccupancySummaryWidget;
 use App\Filament\Admin\Widgets\PaymentMethodMixWidget;
 use App\Filament\Admin\Widgets\PeakOccupancyChartWidget;
 use App\Filament\Admin\Widgets\PeriodHeadlineWidget;
+use App\Filament\Admin\Widgets\PriceTierWidget;
 use App\Filament\Admin\Widgets\RegisterVarianceWidget;
 use App\Filament\Admin\Widgets\RevenueByEventTypeWidget;
 use App\Filament\Admin\Widgets\RevenueTrendChartWidget;
@@ -163,6 +165,8 @@ class Analytics extends Page
                 PaymentMethodMixWidget::class,
                 AddOnRevenueWidget::class,
                 CompCostWidget::class,
+                DoorDiscountWidget::class,
+                PriceTierWidget::class,
                 RegisterVarianceWidget::class,
                 VoucherLiabilityWidget::class,
             ],
