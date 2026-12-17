@@ -6,6 +6,7 @@ use App\Filament\Admin\Pages\EventTimeline;
 use App\Filament\Admin\Resources\Events\EventResource;
 use App\Filament\Admin\Resources\Events\Tables\EventsTable;
 use App\Filament\Admin\Widgets\EventCompCostWidget;
+use App\Filament\Admin\Widgets\EventPriceTierWidget;
 use App\Filament\Admin\Widgets\InstructorPayoutWidget;
 use App\Filament\Admin\Widgets\ShowrunnerPayoutWidget;
 use App\Models\Event;
@@ -64,6 +65,7 @@ class EditEvent extends EditRecord
             ShowrunnerPayoutWidget::class,
             InstructorPayoutWidget::class,
             EventCompCostWidget::class,
+            EventPriceTierWidget::class,
         ];
     }
 

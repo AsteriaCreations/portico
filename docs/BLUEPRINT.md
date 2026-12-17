@@ -560,6 +560,9 @@ untouched. With tiers:
   logs the row. A comp records the cheapest tier the member may have (the event's cheapest if every
   tier is locked to them). Deleting a qualifying event drops it from the list, and a tier left with
   none opens to everyone. Duplicate copies each tier's qualifying events.
+- **Event page** (Manager+, `EventPriceTierWidget`): visits per tier, prepaid and not yet arrived /
+  arrived / total, with who can pick each tier; a deleted tier's visits count under their recorded
+  `price_band_name`. Training-example visits are left out.
 - **Kiosk and sign-in check-in** can't ask, so a tiered event sends the patron to the desk, even
   a subscriber who would owe nothing.
 - **Coverage:** everything in the fee pipeline applies to the tier's price: a Regular

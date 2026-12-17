@@ -10,6 +10,7 @@ use App\Filament\Admin\Resources\Events\Pages\CreateEvent;
 use App\Filament\Admin\Resources\Events\Pages\EditEvent;
 use App\Filament\Admin\Resources\Events\RelationManagers\CompListRelationManager;
 use App\Filament\Admin\Resources\Events\RelationManagers\PrepayListRelationManager;
+use App\Filament\Admin\Widgets\EventPriceTierWidget;
 use App\Models\AddOn;
 use App\Models\Attendance;
 use App\Models\Category;
@@ -417,4 +418,42 @@ test('duplicating an event keeps the events that unlock each tier', function () 
     $copy = Event::whereKeyNot([$this->event->id, $training->id])->sole();
     expect($copy->priceBands->firstWhere('name', 'Sliding')->qualifyingEvents->modelKeys())->toBe([$training->id])
         ->and($copy->priceBands->firstWhere('name', 'Supporter')->qualifyingEvents)->toBeEmpty();
+});
+
+// --- Event page: counts by tier
+
+test('the event page counts visits by tier: prepaid, arrived, and visits at a deleted tier', function () {
+    $training = trainingUnlocksSliding();
+    $vip = $this->event->priceBands()->create(['name' => 'VIP', 'price' => 100, 'sort_order' => 3]);
+
+    $visit = fn (EventPriceBand $band, bool $arrived) => Attendance::factory()->for($this->event)->create([
+        'price_band_id' => $band->id,
+        'price_band_name' => $band->name,
+        'checked_in_at' => $arrived ? now() : null,
+    ]);
+    $visit($this->sliding, true);
+    $visit($this->supporter, true);
+    $visit($this->supporter, false);
+    $visit($vip, true);
+    $vip->delete();
+    Attendance::factory()->for($this->event)->create(['price_band_id' => null, 'price_band_name' => null, 'checked_in_at' => now()]);
+
+    $component = Livewire::test(EventPriceTierWidget::class, ['record' => $this->event]);
+    $items = $component->instance()->getLineItems()->keyBy('name');
+
+    expect($items->keys()->all())->toBe(['Sliding', 'Supporter', 'VIP'])
+        ->and($items['Sliding'])->toMatchArray(['expected' => 0, 'arrived' => 1, 'total' => 1, 'who' => 'Attended '.$training->label()])
+        ->and($items['Supporter'])->toMatchArray(['expected' => 1, 'arrived' => 1, 'total' => 2, 'who' => 'Anyone'])
+        ->and($items['VIP'])->toMatchArray(['arrived' => 1, 'price' => '—', 'who' => 'Tier deleted']);
+
+    $component->assertSee('Price tiers')->assertSee('Prepaid, not yet arrived');
+});
+
+test('the event page shows no tier table on an event without tiers, and only to Manager+', function () {
+    $plain = Event::factory()->create(['event_date' => today()->toDateString()]);
+
+    expect(Livewire::test(EventPriceTierWidget::class, ['record' => $plain])->instance()->getLineItems())->toBeNull();
+
+    $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Door]));
+    expect(EventPriceTierWidget::canView())->toBeFalse();
 });
