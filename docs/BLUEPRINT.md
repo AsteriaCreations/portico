@@ -930,6 +930,8 @@ Behind `staff_scheduling_enabled` (default off). A **shift role** (Admin+) (`shi
 
 **Tasks on Shifts Worked.** The page adds *Tasks done* and *Off-shift tasks* per person for the month (`RoleTaskService::countsFor()`, by `completed_at`), and lists anyone who ticked tasks that month even without a scheduled role. They're information for the Manager granting the voucher; they don't change the requirement count.
 
+**Archived events stay on the schedule as history.** Staffing, Staff schedule, My shifts and the grid show an archived event's shifts, who was scheduled and who worked, when it was archived after it started (`Event::onStaffSchedule()`: `archived_at >= COALESCE(starts_at, event_date)`), which covers every event the auto-archive (`events:archive-ended`) puts away a month on. An event archived before it began (called off) stays out. Shown only: its shifts tab is read-only (`ReadOnlyWhenEventArchived`) and `ShiftScheduleService::isLocked()` treats an archived event's shifts as started, so nobody can be scheduled onto them. Availability, the shift bulk upload and the "upcoming shifts" counts look forward only and keep leaving every archived event out.
+
 ---
 
 ## Event timelines (run of show)

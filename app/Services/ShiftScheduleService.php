@@ -50,8 +50,9 @@ class ShiftScheduleService
     }
 
     /**
-     * Every shift in the week on unarchived events, earliest first, with what
-     * the picker needs loaded.
+     * Every shift in the week, earliest first, with what the picker needs
+     * loaded. An archived event's shifts are included once it has started
+     * (Event::onStaffSchedule()), as history; isLocked() keeps them read-only.
      *
      * @return Collection<int, ShiftSlot>
      */
@@ -61,7 +62,7 @@ class ShiftScheduleService
 
         return ShiftSlot::query()
             ->with(['event', 'shiftRole.users' => fn ($query) => $query->where('active', true)->orderBy('name'), 'assignments.user', 'availabilities'])
-            ->whereHas('event', fn (Builder $query) => $query->whereNull('archived_at'))
+            ->whereHas('event', fn (Builder $query) => $query->onStaffSchedule())
             ->where('starts_at', '>=', $weekStart)
             ->where('starts_at', '<', $weekStart->copy()->addWeek())
             ->orderBy('starts_at')
@@ -119,7 +120,7 @@ class ShiftScheduleService
 
     public function isLocked(ShiftSlot $slot): bool
     {
-        return $slot->starts_at->isPast();
+        return $slot->starts_at->isPast() || ($slot->event?->isArchived() ?? false);
     }
 
     /**

@@ -276,6 +276,23 @@ class Event extends Model
         $query->whereDoesntHave('privateRental');
     }
 
+    /**
+     * Events the staff schedule still shows: unarchived ones, plus those
+     * archived after they started -- the auto-archive (events:archive-ended)
+     * puts every past event here a month on, and their shifts, who was
+     * scheduled and who worked are history worth keeping in view. An event
+     * archived before it began (called off) stays out. Showing is all this
+     * allows: an archived event's shifts stay read-only
+     * (ReadOnlyWhenEventArchived, ShiftScheduleService::isLocked()).
+     */
+    #[Scope]
+    protected function onStaffSchedule(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereNull('archived_at')
+            ->orWhereRaw('archived_at >= COALESCE(starts_at, event_date)'));
+    }
+
     public function archivedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'archived_by');

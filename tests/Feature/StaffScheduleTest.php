@@ -176,3 +176,33 @@ test('the Staff schedule is closed while the flag is off', function () {
 
     $this->get(StaffSchedule::getUrl())->assertForbidden();
 });
+
+test('an event archived after it started keeps its shifts and who was on them on the schedule', function () {
+    ShiftAssignment::create(['shift_slot_id' => $this->doorSlot->id, 'user_id' => $this->sam->id, 'assigned_by' => $this->owner->id]);
+    $this->travelTo(Carbon::parse('2026-12-20 12:00'));
+    $this->event->forceFill(['archived_at' => now()])->save();
+
+    $slots = app(ShiftScheduleService::class)->slotsFor($this->week);
+
+    expect($slots->modelKeys())->toBe([$this->doorSlot->id, $this->barSlot->id])
+        ->and($slots->first()->assignments->pluck('user_id')->all())->toBe([$this->sam->id]);
+});
+
+test('an event archived before it began drops off the schedule', function () {
+    $this->event->forceFill(['archived_at' => now()])->save();
+
+    expect(app(ShiftScheduleService::class)->slotsFor($this->week))->toBeEmpty();
+});
+
+test('a shift on an archived event is locked, even before it starts', function () {
+    // Started this morning, archived since; its evening shift hasn't begun.
+    $today = Event::factory()->create(['event_date' => '2026-11-11', 'starts_at' => Carbon::parse('2026-11-11 10:00'), 'ends_at' => Carbon::parse('2026-11-11 23:00')]);
+    $evening = ShiftSlot::factory()->create(['event_id' => $today->id, 'shift_role_id' => $this->door->id, 'starts_at' => '2026-11-11 18:00', 'ends_at' => '2026-11-11 23:00', 'headcount' => 1]);
+    $today->forceFill(['archived_at' => Carbon::parse('2026-11-11 11:00')])->save();
+    $service = app(ShiftScheduleService::class);
+    $wednesdayWeek = Carbon::parse('2026-11-05');
+
+    expect($service->isLocked($service->slotsFor($wednesdayWeek)->firstWhere('id', $evening->id)))->toBeTrue()
+        ->and($service->assign($this->owner, $wednesdayWeek, [$evening->id => [$this->sam->id]]))->toBe(0)
+        ->and(ShiftAssignment::where('shift_slot_id', $evening->id)->exists())->toBeFalse();
+});
