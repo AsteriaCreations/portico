@@ -6,7 +6,6 @@ use App\Models\CommandRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -36,7 +35,7 @@ test('an admin can run the backup now, and it records a CommandRun success', fun
         'backup.destination' => $backupDir,
         'backup.mysqldump_path' => 'mysqldump',
     ]);
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     try {
         Livewire::test(Technical::class)

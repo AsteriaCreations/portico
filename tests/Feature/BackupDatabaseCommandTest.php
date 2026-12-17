@@ -28,7 +28,7 @@ afterEach(function () {
 });
 
 test('it dumps, compresses, and writes a daily backup', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $this->artisan('backup:database')->assertSuccessful();
 
@@ -39,7 +39,7 @@ test('it dumps, compresses, and writes a daily backup', function () {
 
 test('the backup filename prefix is configurable', function () {
     config(['backup.prefix' => 'acme']);
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $this->artisan('backup:database')->assertSuccessful();
 
@@ -48,7 +48,7 @@ test('the backup filename prefix is configurable', function () {
 });
 
 test('a successful run records a CommandRun success', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $this->artisan('backup:database')->assertSuccessful();
 
@@ -59,7 +59,7 @@ test('a successful run records a CommandRun success', function () {
 });
 
 test('it also writes a monthly copy on the last day of the month', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $lastDayOfMonth = now()->endOfMonth();
     $this->travelTo($lastDayOfMonth);
@@ -71,7 +71,7 @@ test('it also writes a monthly copy on the last day of the month', function () {
 });
 
 test('it does not write a monthly copy on an ordinary day', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $this->travelTo(now()->startOfMonth());
 
@@ -82,7 +82,7 @@ test('it does not write a monthly copy on an ordinary day', function () {
 });
 
 test('it prunes daily backups older than the retention window but keeps recent ones', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     File::ensureDirectoryExists($this->backupDir.'/daily');
     $oldFile = $this->backupDir.'/daily/portico-old.sql.gz';
@@ -96,6 +96,31 @@ test('it prunes daily backups older than the retention window but keeps recent o
 
     expect(File::exists($oldFile))->toBeFalse();
     expect(File::exists($recentFile))->toBeTrue();
+});
+
+test('a dump bigger than one compression piece is written whole, with no temporary files left behind', function () {
+    $lines = collect(range(1, 40000))->map(fn (int $i): string => "INSERT INTO members VALUES ({$i}, 'member-{$i}');")->all();
+    fakeMysqldump($lines);
+
+    $this->artisan('backup:database')->assertSuccessful();
+
+    $path = $this->backupDir.'/daily/portico-'.now()->toDateString().'.sql.gz';
+    expect(explode("\n", trim(gzdecode(File::get($path)))))->toBe($lines)
+        ->and(File::exists($path.'.partial'))->toBeFalse()
+        ->and(File::exists($path.'.partial.sql'))->toBeFalse();
+});
+
+test('a failed dump leaves an earlier backup from today untouched', function () {
+    $path = $this->backupDir.'/daily/portico-'.now()->toDateString().'.sql.gz';
+    File::ensureDirectoryExists(dirname($path));
+    File::put($path, gzencode('-- this morning\'s good backup'));
+    fakeMysqldump('-- half a dump', 'lost connection', 2);
+
+    $this->artisan('backup:database')->assertFailed();
+
+    expect(gzdecode(File::get($path)))->toBe('-- this morning\'s good backup')
+        ->and(File::exists($path.'.partial'))->toBeFalse()
+        ->and(File::exists($path.'.partial.sql'))->toBeFalse();
 });
 
 test('it fails cleanly and writes nothing if mysqldump fails', function () {
@@ -115,7 +140,7 @@ test('a backup folder that cannot be created fails with the folder and account n
     // A file where the folder should be: mkdir() fails, as it does when the
     // web server's account can't write into another account's OneDrive.
     File::put($this->backupDir, 'not a folder');
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $this->artisan('backup:database')
         ->expectsOutputToContain("Can't create the backup folder")
@@ -130,7 +155,7 @@ test('a backup folder that cannot be created fails with the folder and account n
 
 test('the technical page reports an unwritable backup folder as a failed backup, not a page error', function () {
     File::put($this->backupDir, 'not a folder');
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Owner]));
 
     Livewire::test(Technical::class)
@@ -142,7 +167,7 @@ test('the technical page reports an unwritable backup folder as a failed backup,
 
 test('the reset button stops cleanly when the backup folder cannot be created, deleting nothing', function () {
     File::put($this->backupDir, 'not a folder');
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
     $this->actingAs(User::factory()->create(['active' => true, 'role' => Role::Owner]));
     $member = Member::factory()->create();
 
@@ -156,7 +181,7 @@ test('the reset button stops cleanly when the backup folder cannot be created, d
 });
 
 test('the backup counts as a success before the emergency roster runs, and the roster gets room to run', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
     config(['backup.emergency_roster' => true]);
     $limitBefore = ini_get('memory_limit');
     ini_set('memory_limit', '128M');

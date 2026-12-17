@@ -99,7 +99,7 @@ test('the command backs up first and deletes nothing when the backup fails', fun
 
 test('the command wipes the data once confirmed and the backup succeeds', function () {
     Member::factory()->count(3)->create();
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     $this->artisan('data:reset')
         ->expectsQuestion('Type RESET to continue', 'RESET')
@@ -128,7 +128,7 @@ test('an Owner can reset from the Technical page only after typing the phrase', 
     $owner = User::factory()->create(['active' => true, 'role' => Role::Owner]);
     $this->actingAs($owner);
     Member::factory()->count(2)->create();
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
 
     Livewire::test(Technical::class)
         ->callAction('resetOperationalData', data: ['confirmation' => 'reset'])
