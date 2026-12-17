@@ -106,6 +106,15 @@ class CheckInService
                         __("This event has more than one price. Ask which one they're paying, pick it, and check in again. Nothing was recorded or charged."),
                     );
                 }
+
+                // A tier unlocked by other events (e.g. a training night) is
+                // only for members who arrived at one of them.
+                if (! $band->isAvailableTo($member)) {
+                    throw new CheckInRefused(
+                        __('Price tier not available — check-in not saved.'),
+                        __(':requirement. Pick another tier. Nothing was recorded or charged.', ['requirement' => $band->requirementLabel()]),
+                    );
+                }
             }
 
             $month = $event->event_date->clone()->startOfMonth();

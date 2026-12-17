@@ -233,6 +233,14 @@ CREATE TABLE event_price_bands (
   UNIQUE KEY uq_event_band (event_id, name),
   FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
 );
+-- A tier offered only to members who arrived at one of these events; see "Price tiers"
+CREATE TABLE event_price_band_qualifiers (
+  id                  INT AUTO_INCREMENT PRIMARY KEY,
+  event_price_band_id INT NOT NULL,                  -- FK -> event_price_bands, ON DELETE CASCADE
+  event_id            INT NOT NULL,                  -- FK -> events (the qualifying event), ON DELETE CASCADE
+  created_at TIMESTAMP NULL, updated_at TIMESTAMP NULL,
+  UNIQUE KEY uq_band_qualifier (event_price_band_id, event_id)
+);
 -- Event cost is fixed — creating, editing, archiving, or deleting an event is Admin+ only (EventPolicy).
 -- Archived events: out of the check-in desk, Active Patrons, the Showrunner screen and the
 -- default events list; read-only, with every attendance/payment/comp row kept. A past event
@@ -541,6 +549,17 @@ untouched. With tiers:
   a row with none, or an unknown name, is skipped and logged.
 - **Comp List, approved comp requests, Comp List upload:** the comp waives entry, so the cheapest
   tier is recorded.
+- **Tiers unlocked by another event** (`event_price_band_qualifiers`): a tier can list qualifying
+  events, e.g. one or more training nights ahead of the event. It is then offered only to a member
+  who arrived (`checked_in_at` set) at **any one** of them; a prepay they never arrived for doesn't
+  count, so they must attend first. No tier lists means open to everyone. The rule lives in
+  `EventPriceBand::isAvailableTo()` (`Event::priceBandsFor()` for all of an event's tiers at once)
+  and has no override: the desk picker and the Prepay List / Attendance tabs offer only the tiers
+  the member may have, with a hint naming what unlocks the rest; `CheckInService` and
+  `PicksPriceBand` refuse a locked tier even from a forged payload; the prepay bulk upload skips and
+  logs the row. A comp records the cheapest tier the member may have (the event's cheapest if every
+  tier is locked to them). Deleting a qualifying event drops it from the list, and a tier left with
+  none opens to everyone. Duplicate copies each tier's qualifying events.
 - **Kiosk and sign-in check-in** can't ask, so a tiered event sends the patron to the desk, even
   a subscriber who would owe nothing.
 - **Coverage:** everything in the fee pipeline applies to the tier's price: a Regular

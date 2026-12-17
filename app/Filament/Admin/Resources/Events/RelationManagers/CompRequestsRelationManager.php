@@ -119,7 +119,7 @@ class CompRequestsRelationManager extends RelationManager
                 // The comp waives entry, so a tiered event records its
                 // cheapest tier (null on an event without tiers).
                 $breakdown = app(PricingService::class)->applyEventComp(
-                    app(PricingService::class)->price($record->member, $event, $event->cheapestPriceBand())
+                    app(PricingService::class)->price($record->member, $event, $event->cheapestPriceBand($record->member))
                 );
 
                 $attendance = Attendance::create([

@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Events\Schemas;
 use App\Enums\EventRepeat;
 use App\Models\AddOn;
 use App\Models\Event;
+use App\Models\EventPriceBand;
 use App\Models\Member;
 use App\Models\MembershipSetting;
 use App\Services\EventDuplicator;
@@ -25,6 +26,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class EventForm
@@ -197,6 +199,24 @@ class EventForm
                             ->step(0.01)
                             ->rule('decimal:0,2')
                             ->prefix('$'),
+                        // Saved by the Repeater's own saveRelationships() for
+                        // each tier, so EventDuplicator copies it by hand.
+                        Select::make('qualifyingEvents')
+                            ->label(__('Only for people who attended'))
+                            ->relationship(
+                                'qualifyingEvents',
+                                'name',
+                                modifyQueryUsing: fn (Builder $query, ?EventPriceBand $record): Builder => $query
+                                    ->when($record?->event_id, fn (Builder $query, int $eventId): Builder => $query->whereKeyNot($eventId))
+                                    ->reorder()
+                                    ->orderByDesc('event_date'),
+                            )
+                            ->getOptionLabelFromRecordUsing(fn (Event $record): string => $record->label())
+                            ->multiple()
+                            ->searchable(['name'])
+                            ->preload()
+                            ->helperText(__('Leave empty for anyone. Otherwise only members who checked in at any one of these events (e.g. a training night) are offered this tier; a prepay they never arrived for doesn\'t count.'))
+                            ->columnSpanFull(),
                     ])
                     ->columns(2)
                     ->defaultItems(0)

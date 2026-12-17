@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Models\Scopes\TrainingExampleScope;
+use App\Support\Cents;
 use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -224,11 +226,38 @@ class Event extends Model
     }
 
     /**
-     * The cheapest tier, for a visit whose entry is waived anyway (the Comp
-     * List, an approved comp request); null on an event without tiers.
+     * The tiers this member may be sold: every open tier, plus each tier
+     * whose qualifying events include one they arrived at (see
+     * EventPriceBand::isAvailableTo()). One query for the member's visits,
+     * however many tiers.
+     *
+     * @return Collection<int, EventPriceBand>
      */
-    public function cheapestPriceBand(): ?EventPriceBand
+    public function priceBandsFor(Member $member): Collection
     {
+        $bands = $this->priceBands->loadMissing('qualifyingEvents');
+        $required = $bands->flatMap(fn (EventPriceBand $band): array => $band->qualifyingEvents->modelKeys())->unique()->values()->all();
+        $arrived = $required === [] ? [] : EventPriceBand::arrivedEventIds($member, $required);
+
+        return $bands->filter(fn (EventPriceBand $band): bool => $band->isUnlockedBy($arrived))->values();
+    }
+
+    /**
+     * The cheapest tier, for a visit whose entry is waived anyway (the Comp
+     * List, an approved comp request); null on an event without tiers. With
+     * a member, the cheapest tier they may be sold, so a comped visit
+     * doesn't record a tier they don't qualify for -- unless every tier is
+     * closed to them, when the event's cheapest stands in (entry is waived
+     * either way, and a comp must not fail for want of a tier).
+     */
+    public function cheapestPriceBand(?Member $member = null): ?EventPriceBand
+    {
+        $theirs = $member === null ? null : $this->priceBandsFor($member)->sortBy(fn (EventPriceBand $band): array => [Cents::of($band->price), $band->id])->first();
+
+        if ($theirs !== null) {
+            return $theirs;
+        }
+
         return $this->priceBands()->reorder()->orderBy('price')->orderBy('id')->first();
     }
 

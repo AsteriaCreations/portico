@@ -21,6 +21,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -129,6 +130,7 @@ class AttendanceRelationManager extends RelationManager
                     ->schema([
                         Select::make('member_id')
                             ->label('Member')
+                            ->live()
                             ->relationship('member', 'username')
                             ->getOptionLabelFromRecordUsing(fn (Member $record) => Member::pickerLabel($record))
                             ->searchable(Member::searchableColumns())
@@ -139,7 +141,7 @@ class AttendanceRelationManager extends RelationManager
                                 modifyRuleUsing: fn (Unique $rule) => $rule->where('event_id', $this->getOwnerRecord()->id),
                             )
                             ->required(),
-                        static::priceBandField(fn () => $this->getOwnerRecord()),
+                        static::priceBandField(fn () => $this->getOwnerRecord(), fn (Get $get) => Member::find($get('member_id'))),
                         DateTimePicker::make('checked_in_at')
                             ->default(now())
                             ->required(),
@@ -153,7 +155,7 @@ class AttendanceRelationManager extends RelationManager
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $member = Member::findOrFail($data['member_id']);
-                        $band = static::resolvePriceBand($this->getOwnerRecord(), $data['price_band_id'] ?? null);
+                        $band = static::resolvePriceBand($this->getOwnerRecord(), $member, $data['price_band_id'] ?? null);
                         $breakdown = app(PricingService::class)->price($member, $this->getOwnerRecord(), $band);
 
                         return [

@@ -69,7 +69,7 @@ class EventDuplicator
 
         DB::transaction(function () use ($source, $data, $repeat, $count, $first, &$created, &$skipped): void {
             $addOnIds = $source->addOns()->pluck('add_ons.id');
-            $priceBands = $source->priceBands()->get(['name', 'price', 'sort_order']);
+            $priceBands = $source->priceBands()->with('qualifyingEvents')->get(['id', 'name', 'price', 'sort_order']);
 
             foreach ($this->datesFor($first, $repeat, $count) as $date) {
                 $exists = Event::whereDate('event_date', $date)
@@ -94,7 +94,12 @@ class EventDuplicator
                     'comp_list_due_at' => static::shift($data['comp_list_due_at'] ?? null, $days),
                 ]);
                 $event->addOns()->sync($addOnIds);
-                $event->priceBands()->createMany($priceBands->map(fn ($band): array => $band->only(['name', 'price', 'sort_order']))->all());
+                // Each tier keeps the events that unlock it: dropping them
+                // would quietly open the copy's tier to everyone.
+                foreach ($priceBands as $band) {
+                    $event->priceBands()->create($band->only(['name', 'price', 'sort_order']))
+                        ->qualifyingEvents()->sync($band->qualifyingEvents->modelKeys());
+                }
                 app(ShiftSlotService::class)->copyShifts($source, $event);
 
                 $created++;

@@ -138,7 +138,7 @@ class CompListImporter
 
             if ($recordedBy) {
                 // The comp waives entry: a tiered event records its cheapest tier.
-                $price = $pricing->price($member, $event, $event->cheapestPriceBand());
+                $price = $pricing->price($member, $event, $event->cheapestPriceBand($member));
 
                 $attendance = $event->attendance()->create([
                     'member_id' => $member->id,

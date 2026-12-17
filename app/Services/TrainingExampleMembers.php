@@ -288,7 +288,7 @@ class TrainingExampleMembers
     private function price(Attendance $visit, Member $member, Event $event): void
     {
         try {
-            $breakdown = $this->pricing->price($member, $event, $event->hasPriceBands() ? $event->cheapestPriceBand() : null);
+            $breakdown = $this->pricing->price($member, $event, $event->hasPriceBands() ? $event->cheapestPriceBand($member) : null);
         } catch (PriceBandRequired) {
             return;
         }

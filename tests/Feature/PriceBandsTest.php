@@ -273,3 +273,148 @@ test('deleting a tier keeps its name on visits already sold at it', function () 
     expect($visit->fresh()->price_band_id)->toBeNull()
         ->and($visit->fresh()->price_band_name)->toBe('Supporter');
 });
+
+// --- Tiers unlocked by attending another event
+
+function trainingUnlocksSliding(): Event
+{
+    $training = Event::factory()->create(['event_date' => today()->subWeek()->toDateString(), 'starts_at' => today()->subWeek(), 'name' => 'Training']);
+    test()->sliding->qualifyingEvents()->attach($training);
+
+    return $training;
+}
+
+test('a tier with qualifying events is offered only to a member who arrived at one of them', function () {
+    $training = trainingUnlocksSliding();
+    $otherTraining = Event::factory()->create(['event_date' => today()->subDays(3)->toDateString(), 'name' => 'Training 2']);
+    $this->sliding->qualifyingEvents()->attach($otherTraining);
+
+    expect($this->sliding->fresh()->isAvailableTo($this->member))->toBeFalse()
+        ->and($this->event->fresh()->priceBandsFor($this->member)->modelKeys())->toBe([$this->supporter->id]);
+
+    // Arriving at any one of them is enough.
+    Attendance::factory()->for($this->member)->for($otherTraining)->create(['checked_in_at' => now()->subDays(3)]);
+
+    expect($this->sliding->fresh()->isAvailableTo($this->member))->toBeTrue()
+        ->and($this->event->fresh()->priceBandsFor($this->member)->modelKeys())->toBe([$this->sliding->id, $this->supporter->id]);
+});
+
+test('a prepay for the qualifying event that was never arrived does not unlock the tier', function () {
+    $training = trainingUnlocksSliding();
+    Attendance::factory()->for($this->member)->for($training)->create(['checked_in_at' => null, 'prepaid_ahead' => true]);
+
+    expect($this->sliding->fresh()->isAvailableTo($this->member))->toBeFalse();
+});
+
+test('the desk offers a locked tier only once the member has been to a qualifying event, and says why', function () {
+    $training = trainingUnlocksSliding();
+
+    Livewire::test(CheckIn::class)
+        ->fillForm(['event_id' => $this->event->id, 'member_id' => $this->member->id])
+        ->assertSee('needs a visit to')
+        ->assertSee($training->label())
+        ->set('data.price_band_id', $this->sliding->id)
+        ->assertSee('Due: pick a price tier first')
+        ->assertActionHidden('checkIn');
+
+    Attendance::factory()->for($this->member)->for($training)->create(['checked_in_at' => now()->subWeek()]);
+
+    Livewire::test(CheckIn::class)
+        ->fillForm(['event_id' => $this->event->id, 'member_id' => $this->member->id])
+        ->assertDontSee('needs a visit to')
+        ->set('data.price_band_id', $this->sliding->id)
+        ->callAction('checkIn', data: ['payment_method' => 'comp'])
+        ->assertHasNoActionErrors();
+
+    expect(Attendance::where('member_id', $this->member->id)->where('event_id', $this->event->id)->sole()->price_band_name)->toBe('Sliding');
+});
+
+test('CheckInService refuses a locked tier, even from a forged payload', function () {
+    trainingUnlocksSliding();
+
+    expect(fn () => app(CheckInService::class)->record($this->member, $this->event, $this->admin, new CheckInRequest(paymentMethod: 'comp', priceBandId: $this->sliding->id), null))
+        ->toThrow(CheckInRefused::class);
+
+    expect(Attendance::count())->toBe(0);
+});
+
+test('the Prepay List refuses a locked tier for a member who has not qualified', function () {
+    trainingUnlocksSliding();
+
+    Livewire::test(PrepayListRelationManager::class, ['ownerRecord' => $this->event, 'pageClass' => EditEvent::class])
+        ->callTableAction('create', data: ['member_id' => $this->member->id, 'price_band_id' => $this->sliding->id])
+        ->assertHasTableActionErrors(['price_band_id']);
+
+    expect(Attendance::count())->toBe(0);
+});
+
+test('the prepay bulk upload skips a row naming a tier the member has not unlocked', function () {
+    $training = trainingUnlocksSliding();
+    $trained = Member::factory()->create(['category_id' => $this->irregular->id, 'dob' => '1990-01-01']);
+    Attendance::factory()->for($trained)->for($training)->create(['checked_in_at' => now()->subWeek()]);
+
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->getActiveSheet()->fromArray([
+        [$this->member->username, '', 'Sliding'],
+        [$trained->username, '', 'Sliding'],
+    ]);
+    $path = tempnam(sys_get_temp_dir(), 'tiers-').'.xlsx';
+    (new Xlsx($spreadsheet))->save($path);
+
+    try {
+        $result = app(PrepayListImporter::class)->import($this->event, $path, $this->admin);
+    } finally {
+        @unlink($path);
+    }
+
+    expect($result['created'])->toBe(1)
+        ->and(Attendance::where('event_id', $this->event->id)->sole()->member_id)->toBe($trained->id)
+        ->and(implode("\n", $result['log']))->toContain("hasn't been to an event that unlocks the 'Sliding' tier");
+});
+
+test('the Comp List records the cheapest tier the member may have', function () {
+    trainingUnlocksSliding();
+    $reason = CompReason::factory()->create(['active' => true]);
+
+    Livewire::test(CompListRelationManager::class, ['ownerRecord' => $this->event, 'pageClass' => EditEvent::class])
+        ->callTableAction('create', data: ['member_id' => $this->member->id, 'comp_reason_id' => $reason->id])
+        ->assertHasNoTableActionErrors();
+
+    expect(Attendance::where('member_id', $this->member->id)->sole()->price_band_id)->toBe($this->supporter->id);
+});
+
+test('an Admin can set the events that unlock a tier on the event form', function () {
+    $training = trainingUnlocksSliding();
+    $this->sliding->qualifyingEvents()->detach();
+    $this->event->update(['ends_at' => today()->setTime(23, 0)]);
+    Repeater::fake();
+
+    $bands = Livewire::test(EditEvent::class, ['record' => $this->event->getRouteKey()])->get('data.priceBands');
+    $key = collect($bands)->search(fn (array $band): bool => $band['name'] === 'Sliding');
+    $bands[$key]['qualifyingEvents'] = [$training->id];
+
+    Livewire::test(EditEvent::class, ['record' => $this->event->getRouteKey()])
+        ->fillForm(['priceBands' => $bands])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($this->sliding->fresh()->qualifyingEvents->modelKeys())->toBe([$training->id])
+        ->and($this->supporter->fresh()->qualifyingEvents)->toBeEmpty();
+});
+
+test('duplicating an event keeps the events that unlock each tier', function () {
+    $training = trainingUnlocksSliding();
+    $data = [
+        ...$this->event->only(['name', 'event_type_id', 'entry_fee', 'pool_fee']),
+        'event_date' => today()->addWeek()->toDateString(),
+        'starts_at' => today()->addWeek()->setTime(20, 0)->toDateTimeString(),
+        'ends_at' => today()->addWeek()->setTime(23, 0)->toDateTimeString(),
+        'created_by' => $this->admin->id,
+    ];
+
+    app(EventDuplicator::class)->duplicate($this->event, $data, EventRepeat::Once, 1);
+
+    $copy = Event::whereKeyNot([$this->event->id, $training->id])->sole();
+    expect($copy->priceBands->firstWhere('name', 'Sliding')->qualifyingEvents->modelKeys())->toBe([$training->id])
+        ->and($copy->priceBands->firstWhere('name', 'Supporter')->qualifyingEvents)->toBeEmpty();
+});
