@@ -2699,8 +2699,11 @@ test('a door-prepay event with a future starts_at/ends_at stays selectable regar
 });
 
 test('Event::isCurrentlyActive is true for a same-day event and false for a future door-prepay event', function () {
-    $today = Event::factory()->create(['event_date' => today()->toDateString()]);
-    $future = Event::factory()->create(['event_date' => now()->addMonth()->toDateString(), 'door_prepay_enabled' => true]);
+    // Times pinned to each event's own date: the factory's are on a random
+    // past day, which can be last night and still inside the window buffer.
+    $today = Event::factory()->create(['event_date' => today()->toDateString(), 'starts_at' => today(), 'ends_at' => today()->endOfDay()]);
+    $nextMonth = now()->addMonth();
+    $future = Event::factory()->create(['event_date' => $nextMonth->toDateString(), 'starts_at' => $nextMonth->copy()->setTime(20, 0), 'ends_at' => $nextMonth->copy()->setTime(23, 0), 'door_prepay_enabled' => true]);
 
     expect($today->isCurrentlyActive())->toBeTrue()
         ->and($future->isCurrentlyActive())->toBeFalse();
