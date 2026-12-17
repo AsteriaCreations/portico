@@ -420,28 +420,79 @@ class CheckIn extends Page implements HasTable
                 // Only on an event with price tiers, and starts empty: the
                 // desk must ask which price the patron is paying. Nothing is
                 // priced (no Due, no Check in) until one is picked, and
-                // CheckInService refuses a check-in without one.
+                // CheckInService refuses a check-in without one. A tier
+                // unlocked by other events is offered only to a member who
+                // arrived at one of them; the hint names what unlocks the rest.
                 Select::make('price_band_id')
                     ->label(__('Price tier'))
                     ->live()
                     ->placeholder(__('Ask which price they\'re paying'))
-                    ->options(fn (): array => $this->getSelectedEvent()?->priceBands
+                    ->options(fn (): array => $this->offeredPriceBands()
                         ->mapWithKeys(fn (EventPriceBand $band): array => [$band->id => $band->label()])
-                        ->all() ?? [])
+                        ->all())
+                    ->helperText(fn (): ?string => $this->withheldPriceBandsHint())
                     ->required(fn (): bool => $this->getSelectedEvent()?->hasPriceBands() ?? false)
                     ->visible(fn (): bool => $this->getSelectedEvent()?->hasPriceBands() ?? false),
             ]);
     }
 
     /**
+     * The selected event's tiers this member may be sold (all of them until
+     * a member is picked); see Event::priceBandsFor(). Held for the request,
+     * keyed by event and member, since a render asks several times.
+     *
+     * @return Collection<int, EventPriceBand>
+     */
+    public function offeredPriceBands(): Collection
+    {
+        $event = $this->getSelectedEvent();
+        $member = $this->getSelectedMember();
+        $key = [$event?->id, $member?->id];
+
+        if ($this->offeredPriceBandsCache === null || $this->offeredPriceBandsCache[0] !== $key) {
+            $bands = match (true) {
+                $event === null => new Collection,
+                $member === null => $event->priceBands,
+                default => $event->priceBandsFor($member),
+            };
+            $this->offeredPriceBandsCache = [$key, $bands];
+        }
+
+        return $this->offeredPriceBandsCache[1];
+    }
+
+    /**
+     * @var array{array{?int, ?int}, Collection<int, EventPriceBand>}|null
+     */
+    private ?array $offeredPriceBandsCache = null;
+
+    /**
+     * What unlocks each tier this member isn't offered, so the desk can
+     * explain a missing price; null when nothing is held back.
+     */
+    public function withheldPriceBandsHint(): ?string
+    {
+        if ($this->getSelectedMember() === null) {
+            return null;
+        }
+
+        $withheld = $this->getSelectedEvent()?->priceBands->loadMissing('qualifyingEvents')->diff($this->offeredPriceBands());
+
+        return $withheld?->isNotEmpty()
+            ? $withheld->map(fn (EventPriceBand $band): string => $band->requirementLabel())->join(' · ')
+            : null;
+    }
+
+    /**
      * The price tier picked for the selected event; null when the event has
-     * none, nothing is picked yet, or the pick belongs to another event.
+     * none, nothing is picked yet, or the pick isn't one this member is
+     * offered (another event's, or one they haven't unlocked).
      */
     public function getSelectedPriceBand(): ?EventPriceBand
     {
         $id = $this->data['price_band_id'] ?? null;
 
-        return filled($id) ? $this->getSelectedEvent()?->priceBands->firstWhere('id', (int) $id) : null;
+        return filled($id) ? $this->offeredPriceBands()->firstWhere('id', (int) $id) : null;
     }
 
     /**

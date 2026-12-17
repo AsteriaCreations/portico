@@ -118,7 +118,7 @@ class AttendanceRelationManager extends RelationManager
                                 modifyRuleUsing: fn (Unique $rule) => $rule->where('member_id', $this->getOwnerRecord()->id),
                             )
                             ->required(),
-                        static::priceBandField(fn (Get $get) => Event::find($get('event_id'))),
+                        static::priceBandField(fn (Get $get) => Event::find($get('event_id')), fn () => $this->getOwnerRecord()),
                         DateTimePicker::make('checked_in_at')
                             ->default(now())
                             ->required(),
@@ -132,7 +132,7 @@ class AttendanceRelationManager extends RelationManager
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $event = Event::findOrFail($data['event_id']);
-                        $band = static::resolvePriceBand($event, $data['price_band_id'] ?? null);
+                        $band = static::resolvePriceBand($event, $this->getOwnerRecord(), $data['price_band_id'] ?? null);
                         $breakdown = app(PricingService::class)->price($this->getOwnerRecord(), $event, $band);
 
                         return [

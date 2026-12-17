@@ -91,6 +91,12 @@ class PrepayListImporter
 
                     continue;
                 }
+
+                if (! $band->isAvailableTo($member)) {
+                    $log[] = "row {$row}: {$member->username} hasn't been to an event that unlocks the '{$band->name}' tier, skipped";
+
+                    continue;
+                }
             }
 
             if (! $capacityService->hasRoom($event->event_date)) {

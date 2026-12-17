@@ -28,6 +28,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -119,6 +120,7 @@ class PrepayListRelationManager extends RelationManager
                     ->schema([
                         Select::make('member_id')
                             ->label('Member')
+                            ->live()
                             ->relationship('member', 'username')
                             ->getOptionLabelFromRecordUsing(fn (Member $record) => Member::pickerLabel($record))
                             ->searchable(Member::searchableColumns())
@@ -149,7 +151,7 @@ class PrepayListRelationManager extends RelationManager
                                 };
                             })
                             ->required(),
-                        static::priceBandField(fn () => $this->getOwnerRecord()),
+                        static::priceBandField(fn () => $this->getOwnerRecord(), fn (Get $get) => Member::find($get('member_id'))),
                         TextInput::make('amount_override')
                             ->label('Amount actually paid (optional override)')
                             ->numeric()
@@ -166,7 +168,7 @@ class PrepayListRelationManager extends RelationManager
                     ])
                     ->mutateFormDataUsing(function (array $data): array {
                         $member = Member::findOrFail($data['member_id']);
-                        $band = static::resolvePriceBand($this->getOwnerRecord(), $data['price_band_id'] ?? null);
+                        $band = static::resolvePriceBand($this->getOwnerRecord(), $member, $data['price_band_id'] ?? null);
                         $breakdown = app(PricingService::class)->price($member, $this->getOwnerRecord(), $band);
                         $attrs = $breakdown->toAttendanceAttributes();
 

@@ -123,6 +123,15 @@ with any is priced only from them: the desk must pick the tier the patron pays, 
 | `name`, `price` | The tier as currently set. For what a visit was sold at, use `attendance.price_band_name` and `attendance.entry_fee`. |
 | `sort_order` | Display order. |
 
+### `event_price_band_qualifiers`
+The events that unlock a price tier (e.g. training nights before the event). A tier with rows here
+is offered only to members who arrived at any one of them; a tier with none is open to everyone.
+
+| Column | Meaning |
+|---|---|
+| `event_price_band_id` | → `event_price_bands`. Deleted with the tier. |
+| `event_id` | → `events`, the qualifying event. Deleted with that event. |
+
 ### `attendance`
 One row per member per event: a visit, or a prepaid visit not yet used. **The central fact
 table.**

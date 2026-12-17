@@ -83,6 +83,7 @@ EVENTS
 - Concurrent same-day events
 - Midnight-spanning event detection (buffered window)
 - Door-prepay flag for future-dated events
+- Price tiers: several named entry prices on one event (e.g. sliding scale), the desk must pick one; a tier can be unlocked only for members who attended one of its qualifying events (e.g. a training night)
 - Showrunner assignment per event
 - Per-event add-on binding — which flat, non-subscribable add-ons (room rental, sleepover, …) the Check-In Desk offers for a given event
 - Comp List (Manager-added comped attendees) distinct from Prepay List

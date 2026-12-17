@@ -146,7 +146,7 @@ class CompListRelationManager extends RelationManager
                         // The comp waives entry, so a tiered event records its
                         // cheapest tier (null on an event without tiers).
                         $breakdown = app(PricingService::class)->applyEventComp(
-                            app(PricingService::class)->price($member, $this->getOwnerRecord(), $this->getOwnerRecord()->cheapestPriceBand())
+                            app(PricingService::class)->price($member, $this->getOwnerRecord(), $this->getOwnerRecord()->cheapestPriceBand($member))
                         );
 
                         return [

@@ -12,6 +12,14 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Price tiers unlocked by attending another event** (migration): a tier on the event form can
+  list qualifying events under "Only for people who attended", e.g. one or more training nights
+  before a prepaid event. Only members who checked in at any one of them are offered that tier.
+  A prepay they never arrived for doesn't count. The desk, the Prepay List and Attendance tabs, and
+  `CheckInService` all enforce it, with no override. The desk names what unlocks a tier it isn't
+  offering, and the prepay bulk upload skips and logs such a row. Comps record the cheapest tier
+  the member may have, and Duplicate copies each tier's qualifying events. A tier with none listed
+  is open to everyone, as before.
 - **Wrong desk PINs are recorded** in a new append-only `desk_pin_failures` ledger (migration):
   each wrong PIN, the one that locks an approver out, and each try refused while locked, with the
   login at the desk and whether it was for a comp or a Desk Undo. Analytics → Operations shows them
