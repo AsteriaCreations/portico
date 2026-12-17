@@ -12,6 +12,11 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Staff schedule history survives archiving.** Staffing, Staff schedule, My shifts and the grid
+  keep showing an archived event's shifts, who was scheduled and who worked, as long as it was
+  archived after it started, as every auto-archived event is. Before, a past week went blank a
+  month on, once the auto-archive put its events away. Those shifts stay read-only, and an event
+  called off (archived before it began) still drops off.
 - **Price tier counts on the event page** (Manager+): a "Price tiers" table under the event lists each
   tier with its price, who can pick it (anyone, or who attended its qualifying events), and how many
   visits are prepaid and not yet arrived, arrived, and in total. Visits sold at a tier since deleted

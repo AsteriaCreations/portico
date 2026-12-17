@@ -314,8 +314,9 @@ class Staffing extends Page implements HasTable
     }
 
     /**
-     * Unarchived events starting in the week on screen (by start time, or
-     * date when there's none).
+     * Events starting in the week on screen, by start time (or date when
+     * there's none). An archived one is listed only if it was archived after
+     * it started (Event::onStaffSchedule()); its shifts tab is read-only.
      */
     protected function weekEvents(): Builder
     {
@@ -323,7 +324,7 @@ class Staffing extends Page implements HasTable
         $end = $start->addWeek();
 
         return Event::query()
-            ->whereNull('archived_at')
+            ->onStaffSchedule()
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $timed) => $timed->where('starts_at', '>=', $start)->where('starts_at', '<', $end))
                 ->orWhere(fn (Builder $dated) => $dated->whereNull('starts_at')->whereDate('event_date', '>=', $start->toDateString())->whereDate('event_date', '<', $end->toDateString())));

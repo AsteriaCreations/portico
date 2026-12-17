@@ -94,3 +94,15 @@ test('start and end times read like the rest of the desk, not as raw timestamps'
         ->assertSee('Fri Nov 13, 9:00 PM')
         ->assertDontSee('2026-11-13 21:00:00');
 });
+
+test('a past event archived after it ran stays on Staffing as history; one called off before it began does not', function () {
+    $ran = Event::factory()->create(['name' => 'Ran Social', 'event_date' => '2026-11-06', 'starts_at' => Carbon::parse('2026-11-06 21:00'), 'ends_at' => Carbon::parse('2026-11-07 03:00')]);
+    $ran->forceFill(['archived_at' => Carbon::parse('2026-11-10 09:00')])->save();
+    $calledOff = Event::factory()->create(['name' => 'Called Off', 'event_date' => '2026-11-07', 'starts_at' => Carbon::parse('2026-11-07 21:00'), 'ends_at' => Carbon::parse('2026-11-08 03:00')]);
+    $calledOff->forceFill(['archived_at' => Carbon::parse('2026-11-01 09:00')])->save();
+
+    Livewire::test(Staffing::class)
+        ->callAction('previousWeek')
+        ->assertCanSeeTableRecords([$ran])
+        ->assertCanNotSeeTableRecords([$calledOff]);
+});
