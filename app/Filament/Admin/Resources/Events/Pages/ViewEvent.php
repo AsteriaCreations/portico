@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Events\Pages;
 use App\Filament\Admin\Pages\EventTimeline;
 use App\Filament\Admin\Resources\Events\EventResource;
 use App\Filament\Admin\Widgets\EventCompCostWidget;
+use App\Filament\Admin\Widgets\EventPriceTierWidget;
 use App\Filament\Admin\Widgets\InstructorPayoutWidget;
 use App\Filament\Admin\Widgets\ShowrunnerPayoutWidget;
 use Filament\Actions\EditAction;
@@ -35,6 +36,7 @@ class ViewEvent extends ViewRecord
             ShowrunnerPayoutWidget::class,
             InstructorPayoutWidget::class,
             EventCompCostWidget::class,
+            EventPriceTierWidget::class,
         ];
     }
 }

@@ -12,6 +12,10 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Price tier counts on the event page** (Manager+): a "Price tiers" table under the event lists each
+  tier with its price, who can pick it (anyone, or who attended its qualifying events), and how many
+  visits are prepaid and not yet arrived, arrived, and in total. Visits sold at a tier since deleted
+  are counted under the name they were sold at. Shown only on an event with tiers.
 - **Price tiers unlocked by attending another event** (migration): a tier on the event form can
   list qualifying events under "Only for people who attended", e.g. one or more training nights
   before a prepaid event. Only members who checked in at any one of them are offered that tier.
