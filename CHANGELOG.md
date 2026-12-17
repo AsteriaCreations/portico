@@ -42,6 +42,12 @@ releases below could carry small breaking changes in a minor release.
 
 ### Changed
 
+- **The nightly backup no longer holds the database dump in memory.** `backup:database` has
+  mysqldump write straight to disk (`--result-file`) and gzips that file a megabyte at a time, so a
+  growing database can't run it out of PHP memory (a 300 MB dump now backs up under a 64 MB limit).
+  Both files are written under temporary names and renamed only when complete, so a failed or
+  interrupted dump never leaves a truncated backup, or replaces an earlier one from the same day.
+  The backup folder briefly needs room for the uncompressed dump.
 - **Desk undos** (Records list and a member's tab) hides **Payment method** and **Kept with it**
   by default, so the reason and approver fit without scrolling sideways; the column toggle shows them.
 - **Auto-depart is now marked** (`attendance.departed_automatically`, migration), and Analytics

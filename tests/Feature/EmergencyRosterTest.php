@@ -7,7 +7,6 @@ use App\Models\Subscription;
 use App\Services\EmergencyRosterExporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Process;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 uses(RefreshDatabase::class);
@@ -90,7 +89,7 @@ test('the roster flags a member under the alcohol age', function () {
 });
 
 test('the nightly backup writes the roster only when it is turned on', function () {
-    Process::fake(['*' => Process::result(output: '-- fake sql dump contents')]);
+    fakeMysqldump();
     Member::factory()->create();
 
     $this->artisan('backup:database')->assertSuccessful();
