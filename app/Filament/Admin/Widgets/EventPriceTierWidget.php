@@ -29,6 +29,11 @@ class EventPriceTierWidget extends Widget
     // Not lazy: see ShowrunnerPayoutWidget's own comment on why.
     protected static bool $isLazy = false;
 
+    // Full width: the "Who can pick it" column names whole events, and
+    // beside the page's other footer widgets (often empty) it wrapped into
+    // a narrow column with half the page blank.
+    protected int|string|array $columnSpan = 'full';
+
     public ?Event $record = null;
 
     public static function canView(): bool
