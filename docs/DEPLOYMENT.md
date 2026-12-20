@@ -16,7 +16,8 @@ Setting up your own repository to deploy from, and taking each release into it, 
 
 ## 0. Before you start
 
-- A always-on Windows (or Linux) machine that isn't someone's daily driver.
+- An always-on Windows (or Linux) machine that isn't someone's daily driver (see
+  [Hardware](#hardware) below).
 - A wired connection to the club network with a **DHCP reservation** so its IP never
   changes — say `<192.0.2.10>`.
 - A hostname staff will type — e.g. `checkin.<club>.lan` — resolvable on the LAN
@@ -25,6 +26,42 @@ Setting up your own repository to deploy from, and taking each release into it, 
 - Decide now whether check-in devices reach the box over the main LAN or an isolated
   staff VLAN. If a VLAN: allow the check-in device subnet → the server on TCP 80 (and 443
   if you use §6), and block everything else.
+
+### Hardware
+
+Portico's load is light. A club of about 1,000 members with a handful of desk devices and a
+kiosk makes a few requests a second at peak. Years of data stay well under 1 GB, and nothing
+runs in the background between scheduled tasks. Most of the machine's RAM and CPU goes to the
+operating system and to the occasional `composer install` / `npm run build` during an update.
+Spend money on reliability (an SSD, a UPS, a spare machine) before speed.
+
+**The server**
+
+| | Minimum | Recommended |
+|---|---|---|
+| CPU | 2 cores, any x86-64 from the last ~8 years | 4 cores (an i3/i5, Ryzen 3/5, or an N100-class mini PC) |
+| RAM | 8 GB | 16 GB: Windows, MariaDB, Apache/PHP, an update's npm build and a browser at once |
+| Storage | 128 GB SSD | 256–512 GB SSD (NVMe if you can). Not a spinning disk: OS updates and the database both suffer on one |
+| Network | Wired Ethernet, reserved IP | The same. Don't run the server on Wi-Fi |
+| Power | — | A small UPS (~600 VA), so a power blip doesn't drop the box mid-check-in or mid-write |
+| OS | 64-bit Windows 10/11 or Linux | The same, with full-disk encryption (BitLocker), since the database holds member PII |
+
+A used business mini PC (OptiPlex / EliteDesk / ThinkCentre Tiny class) with 16 GB and an SSD
+fits well. Skip server-class hardware (rack, RAID, ECC). It's overkill for this load and is
+more for a volunteer to maintain.
+
+- **A spare machine** built the same way buys more than any upgrade to the main one: if the
+  box dies, restore the latest backup (§4) onto the spare and the desk is back.
+- **Disk headroom:** keep free space of at least ten times the database dump's size for the
+  backup rotation.
+
+**Check-in devices**
+
+- **Desk stations:** any device with a current Chrome, Edge, Firefox or Safari and 4 GB+ RAM,
+  with a screen at least 1366 px wide (tables get cramped below that).
+- **Kiosk tablet** (§6, optional): a recent Android tablet or iPad (3 GB+ RAM) with a camera
+  that focuses well enough to read a QR code. Mount it and keep it on power.
+- **Staff phones:** any current smartphone browser.
 
 ### Network checklist (any router)
 
@@ -131,6 +168,8 @@ server. Apache as a Windows service (§2) has none of those constraints.
   - `date.timezone = "<your timezone>"`
   - `upload_max_filesize` / `post_max_size` — raise to whatever your largest legitimate
     upload (a roster import, say) needs.
+  - `memory_limit = 256M` or more. The template's `128M` is tight for the nightly backup
+    and the emergency roster it writes.
   - Enable these extensions: `curl`, `fileinfo`, `gd`, `intl`, `mbstring`, `openssl`,
     `pdo_mysql`, `exif`, `zip`, `bcmath`. Most are in the file as `;extension=…` — remove
     the leading `;`. **The Windows `php.ini-production` template has no lines at all for

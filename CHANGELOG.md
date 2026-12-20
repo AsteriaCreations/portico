@@ -47,6 +47,9 @@ releases below could carry small breaking changes in a minor release.
 
 ### Changed
 
+- **`docs/DEPLOYMENT.md` lists hardware requirements** (§0 Hardware): minimum and recommended
+  server specs, why the load is light, a UPS and spare machine ahead of a faster CPU, and what the
+  desk stations, kiosk tablet and staff phones need. §1 PHP now also suggests `memory_limit = 256M`.
 - **The nightly backup no longer holds the database dump in memory.** `backup:database` has
   mysqldump write straight to disk (`--result-file`) and gzips that file a megabyte at a time, so a
   growing database can't run it out of PHP memory (a 300 MB dump now backs up under a 64 MB limit).
