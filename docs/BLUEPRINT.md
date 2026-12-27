@@ -104,6 +104,8 @@ CREATE TABLE members (
   missing_paperwork BOOLEAN NOT NULL DEFAULT FALSE,
   is_deceased       BOOLEAN NOT NULL DEFAULT FALSE,   -- blocks admission, same as is_banned
   hospitality_note  VARCHAR(120),
+  desk_note         VARCHAR(255),                    -- written by Manager+, shown to Door+ at the desk; informational only
+  desk_note_until   DATE,                            -- last day the desk shows it; NULL => until cleared
   notes             TEXT,                            -- MANAGER-ONLY
   kiosk_token       VARCHAR(64) UNIQUE,              -- what the member's kiosk QR carries; never in a form, never serialized
   kiosk_token_generated_at TIMESTAMP NULL,
