@@ -28,6 +28,7 @@ use Illuminate\Support\Str;
     'category_id', 'sponsor_id', 'date_vetted', 'prior_visits', 'dob', 'is_active', 'subscription_eligible',
     'on_watchlist', 'watchlist_reason', 'watchlist_review_on', 'is_banned', 'ban_reason', 'banned_until', 'probation_override_start',
     'missing_paperwork', 'is_deceased', 'rentals_blocked', 'rentals_blocked_reason', 'hospitality_note', 'notes',
+    'desk_note', 'desk_note_until',
 ])]
 class Member extends Model
 {
@@ -60,10 +61,25 @@ class Member extends Model
             'missing_paperwork' => 'boolean',
             'rentals_blocked' => 'boolean',
             'is_deceased' => 'boolean',
+            'desk_note_until' => 'date',
             'guest_followup_sent_at' => 'datetime',
             'kiosk_token_generated_at' => 'datetime',
             'kiosk_token_emailed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The note the Check-In Desk shows Door for this member, or null when
+     * there is none or its last day has passed. Informational only: it never
+     * affects admission or pricing.
+     */
+    public function currentDeskNote(): ?string
+    {
+        if (blank($this->desk_note) || $this->desk_note_until?->lt(today())) {
+            return null;
+        }
+
+        return $this->desk_note;
     }
 
     public function category(): BelongsTo
