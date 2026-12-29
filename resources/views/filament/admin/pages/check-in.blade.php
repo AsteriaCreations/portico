@@ -270,6 +270,14 @@
             <p class="font-medium">{{ $member->displayName() }}</p>
             <p class="text-sm text-gray-500">{{ $member->category->name }}</p>
 
+            {{-- Written by a Manager+ for Door to read. Never the member's
+            own `notes` or `hospitality_note`, which are Manager+ only. --}}
+            @if ($deskNote = $member->currentDeskNote())
+                <p wire:key="desk-note-{{ $member->id }}" role="status" class="mt-2 text-sm">
+                    <span class="font-medium">{{ __('Desk note') }}:</span> {{ $deskNote }}
+                </p>
+            @endif
+
             {{-- Manager+, or Door once the club turns each on at Feature Flags. --}}
             @if ($this->renameUsernameAction->isVisible() || $this->changePreferredNameAction->isVisible())
                 <div class="mt-2 flex flex-wrap gap-2">

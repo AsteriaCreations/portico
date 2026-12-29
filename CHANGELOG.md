@@ -12,6 +12,10 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Desk note** (migration): a Manager+ can write a note on a member's page that the Check-In Desk
+  shows to everyone there, Door included, whenever that member is picked. An optional last day
+  takes it down by itself. It's information only and never affects admission or price. The
+  Manager-only Notes and hospitality note still never show at the desk.
 - **Staff schedule history survives archiving.** Staffing, Staff schedule, My shifts and the grid
   keep showing an archived event's shifts, who was scheduled and who worked, as long as it was
   archived after it started, as every auto-archived event is. Before, a past week went blank a

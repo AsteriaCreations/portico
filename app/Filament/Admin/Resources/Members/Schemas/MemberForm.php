@@ -147,7 +147,15 @@ class MemberForm
                             ->default(null),
                     ]),
                 Section::make(__('Notes'))
+                    ->columns(2)
                     ->components([
+                        TextInput::make('desk_note')
+                            ->label(__('Desk note'))
+                            ->maxLength(255)
+                            ->helperText(__('Shown to everyone at the Check-In Desk, Door included, whenever this member is picked. Keep anything sensitive in Notes below.')),
+                        DatePicker::make('desk_note_until')
+                            ->label(__('Show desk note until'))
+                            ->helperText(__('The last day the desk shows it. Leave blank to show it until someone clears it.')),
                         Textarea::make('notes')
                             ->default(null)
                             ->columnSpanFull(),
