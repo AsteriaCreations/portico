@@ -61,7 +61,7 @@ class KioskCheckInService
         $event = $events->first();
 
         if ($this->hasVisit($member, $event)) {
-            return new KioskScanResult(KioskScanStatus::AlreadyCheckedIn, __('You\'re already checked in. Welcome back!'), $name);
+            return new KioskScanResult(KioskScanStatus::AlreadyCheckedIn, $this->withBidderNumber(__('You\'re already checked in. Welcome back!'), $member, $event), $name);
         }
 
         if ($event->isCheckInClosed()) {
@@ -125,7 +125,7 @@ class KioskCheckInService
             }
 
             if ($this->hasVisit($member, $event)) {
-                return new KioskScanResult(KioskScanStatus::AlreadyCheckedIn, __('You\'re already checked in. Welcome back!'), $name);
+                return new KioskScanResult(KioskScanStatus::AlreadyCheckedIn, $this->withBidderNumber(__('You\'re already checked in. Welcome back!'), $member, $event), $name);
             }
 
             report($exception);
@@ -133,7 +133,18 @@ class KioskCheckInService
             return $this->seeStaff($name);
         }
 
-        return new KioskScanResult(KioskScanStatus::Admitted, __('Welcome, :name! You\'re checked in.', ['name' => $name]), $name);
+        return new KioskScanResult(KioskScanStatus::Admitted, $this->withBidderNumber(__('Welcome, :name! You\'re checked in.', ['name' => $name]), $member, $event), $name);
+    }
+
+    /**
+     * At an auction event, the number on their bidder sign too, so a member
+     * can scan again to find it.
+     */
+    private function withBidderNumber(string $message, Member $member, Event $event): string
+    {
+        $bidderNumber = app(AuctionService::class)->bidderNumberAt($member, $event);
+
+        return $bidderNumber ? $message.' '.__('Your bidder number is :number.', ['number' => $bidderNumber]) : $message;
     }
 
     private function hasVisit(Member $member, Event $event): bool

@@ -185,6 +185,12 @@ class Auction extends Page implements HasTable
             ])
             ->headerActions([
                 $this->checkoutAction(),
+                Action::make('bidderSigns')
+                    ->label(__('Print bidder signs'))
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->visible(fn (): bool => $this->getEvent() !== null)
+                    ->url(fn (): ?string => $this->getEvent() ? route('auction-bidder-signs', $this->getEvent()) : null, shouldOpenInNewTab: true),
             ])
             ->recordActions([
                 $this->recordWinnerAction(),

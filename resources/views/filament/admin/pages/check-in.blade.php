@@ -278,6 +278,13 @@
                 </p>
             @endif
 
+            {{-- At an auction event: the number on their bidder sign. --}}
+            @if ($bidderNumber = $this->getBidderNumber())
+                <p wire:key="bidder-number-{{ $member->id }}" role="status" class="mt-2 text-lg font-semibold">
+                    {{ __('Bidder #:number', ['number' => $bidderNumber]) }}
+                </p>
+            @endif
+
             {{-- Manager+, or Door once the club turns each on at Feature Flags. --}}
             @if ($this->renameUsernameAction->isVisible() || $this->changePreferredNameAction->isVisible())
                 <div class="mt-2 flex flex-wrap gap-2">

@@ -34,6 +34,7 @@ use App\Models\Voucher;
 use App\Notifications\LastCheckInNotification;
 use App\Services\AdmissionDecision;
 use App\Services\AdmissionPolicy;
+use App\Services\AuctionService;
 use App\Services\CapacityService;
 use App\Services\CheckInRequest;
 use App\Services\CheckInService;
@@ -543,6 +544,18 @@ class CheckIn extends Page implements HasTable
         return (bool) $get('comp_entry')
             && filled($reasonId)
             && auth()->user()->needsApprovalToCompWith(CompReason::find($reasonId));
+    }
+
+    /**
+     * The picked member's bidder number, shown on their card when the picked
+     * event runs an auction. Display only: a member with no number gets one
+     * when they're checked in.
+     */
+    public function getBidderNumber(): ?int
+    {
+        $member = $this->getSelectedMember();
+
+        return $member ? app(AuctionService::class)->bidderNumberAt($member, $this->getSelectedEvent()) : null;
     }
 
     public function getSelectedEvent(): ?Event
@@ -1583,6 +1596,11 @@ class CheckIn extends Page implements HasTable
                 }
                 if ($result->voucherAppliedCents > 0) {
                     $title .= ' − '.__(':amount voucher', ['amount' => $this->formatCurrency(Cents::toFloat($result->voucherAppliedCents))]);
+                }
+
+                // At an auction, the number on their bidder sign.
+                if ($bidderNumber = app(AuctionService::class)->bidderNumberAt($member, $event, assign: true)) {
+                    $title .= ' · '.__('Bidder #:number', ['number' => $bidderNumber]);
                 }
 
                 $notification = Notification::make()->title($title)->success();
