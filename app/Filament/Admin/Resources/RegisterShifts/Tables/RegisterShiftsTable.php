@@ -70,6 +70,11 @@ class RegisterShiftsTable
                     ->state(fn (RegisterShift $record) => app(RegisterShiftService::class)->revenueBreakdown($record)['rental'])
                     ->money()
                     ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('auction_revenue')
+                    ->label('Auction')
+                    ->state(fn (RegisterShift $record) => app(RegisterShiftService::class)->revenueBreakdown($record)['auction'])
+                    ->money()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('other_revenue')
                     ->label('Other')
                     ->state(fn (RegisterShift $record) => app(RegisterShiftService::class)->revenueBreakdown($record)['other'])

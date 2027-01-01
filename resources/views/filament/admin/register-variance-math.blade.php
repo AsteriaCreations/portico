@@ -6,6 +6,7 @@
         [__('Event cash'), '+', $math['event']],
         [__('Subscription cash'), '+', $math['subscription']],
         ...($math['rental'] !== 0 ? [[__('Private rental cash'), '+', $math['rental']]] : []),
+        ...(($math['auction'] ?? 0) !== 0 ? [[__('Auction cash'), '+', $math['auction']]] : []),
         [__('Other cash'), '+', $math['other']],
         [__('Drops'), '−', $math['drops']],
         [__('Paid out to instructors'), '−', $math['payouts']],

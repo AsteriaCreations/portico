@@ -608,10 +608,10 @@ trait ManagesCashBox
         // the night's envelope is entry plus other only -- unless the club
         // folds it into the night's envelope (separate_subscription_envelope).
         $separateSubscriptions = MembershipSetting::current()->separate_subscription_envelope;
-        // Private rental cash goes in the night's envelope too, written as its
-        // own amount; it's left off the line entirely when there's none.
+        // Private rental and auction cash go in the night's envelope too, each
+        // written as its own amount; left off the line entirely when there's none.
         $includeSubscriptions = ! $separateSubscriptions && $breakdown['subscription'] !== 0;
-        $tonightCents = $breakdown['event'] + $breakdown['rental'] + $breakdown['other'] + ($includeSubscriptions ? $breakdown['subscription'] : 0);
+        $tonightCents = $breakdown['event'] + $breakdown['rental'] + $breakdown['auction'] + $breakdown['other'] + ($includeSubscriptions ? $breakdown['subscription'] : 0);
 
         if ($tonightCents !== 0) {
             $parts = [__('Entry: :amount', ['amount' => $this->formatCurrency(Cents::toFloat($breakdown['event']))])];
@@ -620,6 +620,9 @@ trait ManagesCashBox
             }
             if ($breakdown['rental'] !== 0) {
                 $parts[] = __('Private rentals: :amount', ['amount' => $this->formatCurrency(Cents::toFloat($breakdown['rental']))]);
+            }
+            if ($breakdown['auction'] !== 0) {
+                $parts[] = __('Auction: :amount', ['amount' => $this->formatCurrency(Cents::toFloat($breakdown['auction']))]);
             }
             $parts[] = __('Other: :amount', ['amount' => $this->formatCurrency(Cents::toFloat($breakdown['other']))]);
 

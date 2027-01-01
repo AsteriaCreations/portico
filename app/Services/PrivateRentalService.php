@@ -131,7 +131,7 @@ class PrivateRentalService
     public function collectPayment(PrivateRental $rental, string $paymentMethod, ?RegisterShift $shift, User $by): PrivateRentalPayment
     {
         abort_unless(MembershipSetting::current()->private_rentals_enabled, 403);
-        $this->assertDeskMethod($paymentMethod, $shift);
+        PaymentMethod::assertDeskPayment($paymentMethod, $shift);
 
         return DB::transaction(function () use ($rental, $paymentMethod, $shift, $by): PrivateRentalPayment {
             // Two desks taking the same payment at once: only one gets past here.
@@ -166,7 +166,7 @@ class PrivateRentalService
     public function refundAndCancel(PrivateRental $rental, string $paymentMethod, ?RegisterShift $shift, string $reason, User $by): PrivateRentalPayment
     {
         abort_unless(MembershipSetting::current()->private_rentals_enabled, 403);
-        $this->assertDeskMethod($paymentMethod, $shift);
+        PaymentMethod::assertDeskPayment($paymentMethod, $shift);
 
         if (blank($reason)) {
             throw new PrivateRentalRefused(__('Give a reason for the refund.'));
@@ -302,18 +302,6 @@ class PrivateRentalService
 
             return $rental;
         });
-    }
-
-    /**
-     * The desk's own methods only, and cash only with an open box -- the
-     * same rule as the desk's payment pickers, re-checked here so a forged
-     * method or a cash payment with no box stops.
-     */
-    private function assertDeskMethod(string $paymentMethod, ?RegisterShift $shift): void
-    {
-        abort_unless(array_key_exists($paymentMethod, PaymentMethod::deskOptions()), 422);
-        abort_if($shift === null && PaymentMethod::cashCodes()->contains($paymentMethod), 422, 'Cash needs an open box.');
-        abort_if($shift !== null && $shift->closed_at !== null, 422, 'That box is closed.');
     }
 
     private function price(int $hourlyRate, int $includedPeople, int $overageFee, bool $overagePerHour, int $hours, int $headcount): PrivateRentalQuote

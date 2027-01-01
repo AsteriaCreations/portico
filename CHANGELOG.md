@@ -12,6 +12,14 @@ releases below could carry small breaking changes in a minor release.
 
 ### Added
 
+- **Auctions, groundwork** (migration): the tables, money and permissions for running an auction at an
+  event, with no screens yet (they follow). An event can be marked as having an auction, with
+  numbered lots; a lot's winner is recorded by bidder number, which is the member's member number;
+  one checkout takes everything a bidder won as a single payment on the register with the method's
+  fee, and a Manager+ can reverse one (a negative row; the lots go back to unpaid). Auction money is
+  its own Auction line in the box summary, envelope reminder, variance math, Register Shifts and the
+  revenue chart. Nothing changes until the Auctions feature flag, which comes with the screens, is on. The reporting account reads
+  payments through a new `analyst_auction_payments` view.
 - **Desk note** (migration): a Manager+ can write a note on a member's page that the Check-In Desk
   shows to everyone there, Door included, whenever that member is picked. An optional last day
   takes it down by itself. It's information only and never affects admission or price. The

@@ -53,6 +53,8 @@ class OperationalDataReset
         'cash_exchanges',
         'register_drops',
         'register_shifts',
+        'auction_lots',
+        'auction_payments',
         'private_rental_payments',
         'private_rentals',
         'add_on_event',

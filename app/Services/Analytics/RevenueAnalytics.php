@@ -4,6 +4,7 @@ namespace App\Services\Analytics;
 
 use App\Models\AddOnDayPass;
 use App\Models\Attendance;
+use App\Models\AuctionPayment;
 use App\Models\MembershipSetting;
 use App\Models\MiscellaneousPayment;
 use App\Models\PrivateRental;
@@ -26,6 +27,8 @@ class RevenueAnalytics
 {
     private ?bool $tracksRentals = null;
 
+    private ?bool $tracksAuctions = null;
+
     public function __construct(private RegisterShiftService $registerShifts) {}
 
     /**
@@ -34,9 +37,10 @@ class RevenueAnalytics
      * which already has add-on revenue folded into amount_paid), Subscription,
      * Rental (a rental's payments plus what its attendees paid at the door),
      * and Other (miscellaneous payments and day passes). Rental is present
-     * only when tracksRentals().
+     * only when tracksRentals(), and Auction (checkouts less reversals) only
+     * when tracksAuctions().
      *
-     * @return array<string, int> cents, keyed event / subscription / rental / other
+     * @return array<string, int> cents, keyed event / subscription / rental / auction / other
      */
     public function streams(AnalyticsPeriod $period): array
     {
@@ -54,6 +58,10 @@ class RevenueAnalytics
                 + Cents::of($period->constrain(Attendance::query(), 'checked_in_at')
                     ->whereIn('event_id', $rentalEventIds)
                     ->sum('amount_paid'));
+        }
+
+        if ($this->tracksAuctions()) {
+            $streams['auction'] = Cents::of($period->constrain(AuctionPayment::query(), 'created_at')->sum('amount'));
         }
 
         $streams['other'] = Cents::of($period->constrain(MiscellaneousPayment::query(), 'created_at')->sum('amount'))
@@ -118,6 +126,15 @@ class RevenueAnalytics
     {
         // Asked once per chart step, so kept for the life of this instance.
         return $this->tracksRentals ??= MembershipSetting::current()->private_rentals_enabled || PrivateRental::query()->exists();
+    }
+
+    /**
+     * Once the club runs auctions, or has ever taken money at one, so a club
+     * without them never sees an empty Auction stream.
+     */
+    public function tracksAuctions(): bool
+    {
+        return $this->tracksAuctions ??= MembershipSetting::current()->auctions_enabled || AuctionPayment::query()->exists();
     }
 
     /**

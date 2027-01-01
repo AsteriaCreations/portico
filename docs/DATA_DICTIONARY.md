@@ -107,6 +107,7 @@ One row per event night. Several events can share a date.
 | `workday_voucher_amount`, `workday_min_hours` | Set together on a workday event: an attendee whose `departed_at` is at least `workday_min_hours` after `checked_in_at` is granted a voucher of `workday_voucher_amount` once the event ends (a `vouchers` row with that `attendance_id`). Both blank = an ordinary event. |
 | `comped_entry_fee` | What comped categories (Owner, Manager, Emeritus, Staff) pay for entry at this event. Blank = free. Their attendance rows still say `entry_covered_by = 'comp'`, with `entry_coverage` below `entry_fee`. |
 | `door_prepay_enabled` | Desk may sell it before the night. |
+| `has_auction` | The event runs an auction; its lots are in `auction_lots`. |
 | `subscriptions_apply` | Whether subscriptions cover this event. False = subscribers pay full entry and add-on prices (their rows say `entry_covered_by = 'none'`). Default true. |
 | `is_training_example` | True for a "Practice: …" copy the Check-In Desk's training mode makes of the latest real event of each type. Never has attendance (training mode saves nothing); the app hides these rows everywhere else. **Leave them out of any count of events:** `WHERE is_training_example = 0`. |
 | `showrunner_id`, `host_id` | → `members`. Host gets in free automatically. |
@@ -281,6 +282,8 @@ drawer, add those rows back (see recipe).
 | `instructor_pay_rates`, `showrunner_payout_tiers` | Payout rules. |
 | `private_rentals` | One row per room booking: `room_id`, `member_id` (the renter), `event_id` (the event made for it; the renter is its `host_id`), `starts_at`/`ends_at`, `hours`, `headcount`, the room's prices as booked (`hourly_rate`, `included_people`, `overage_fee`, `overage_per_hour`), `room_cost` + `extra_people_cost` = `total`, `booked_by`, `cancelled_at`/`cancelled_by`. A cancelled booking no longer holds the room. Find rental events with `events.id IN (SELECT event_id FROM private_rentals)`; what attendees paid at a rental's door is its extra-person charge (Rental revenue, not Event). |
 | `private_rental_payments` | Append-only money for a booking: `amount` (positive = paid, including `transaction_fee`; negative = refunded), `payment_method`, `register_shift_id` (the box it went through), `reason` (refunds), `recorded_by`. A booking is paid while its rows sum above zero. |
+| `auction_lots` | What an event's auction offered: `event_id`, `lot_number` (unique per event), `title`, `donor`, `kind` (`silent` or `live`), the winner as recorded (`winning_member_id` → `members`, `winning_bid`, `winner_recorded_by`, `winner_recorded_at`), and `auction_payment_id`, the checkout that paid it (null = unpaid or unsold). A bidder number is the winner's `members.member_number`. |
+| `auction_payments` | Append-only money taken at an auction checkout: one row per bidder checkout covering every lot it paid, `amount` (including `transaction_fee`), `payment_method`, `register_shift_id`, `recorded_by`. A reversal is a negative row with `reverses_auction_payment_id` and a `reason`; the lots go back to unpaid. Auction revenue is the sum. |
 | `rooms` | Rooms for private rentals: `hourly_rate`, `included_people` (covered by the room price), `overage_fee` per extra person, `overage_per_hour` (fee x hours, or once), `min_hours`, `max_hours`, `active`. |
 | `shift_roles` / `shift_role_user` | Jobs staff are scheduled for (Desk, DM, Setup…; not login roles) and which `users` can work each; `open_to_all` = anyone on the roster can (Setup); `counts_toward_requirement` (off for e.g. Host); `scheduled` = put on event shifts (off for e.g. Cleaning: no shifts or availability, its tasks are weekly). |
 | `event_timeline_categories` | Who event timeline items are for: `name`, `color`, `is_public` (attendees), else `min_role` (staff from that role up; null = the showrunner and Admin+ only), `sort_order`. |
@@ -470,6 +473,7 @@ only through a view of their safe columns, where `SELECT *` works:
 | `users` | `analyst_users` |
 | `membership_settings` | `analyst_membership_settings` |
 | `private_rental_payments` | `analyst_private_rental_payments` |
+| `auction_payments` | `analyst_auction_payments` |
 
 The columns each view keeps are listed in `docs/DEPLOYMENT.md` §4a. `analyst_members` and
 `analyst_attendance` also leave out the training mode's practice rows (`is_training_example`);

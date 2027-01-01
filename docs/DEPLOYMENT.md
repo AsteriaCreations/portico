@@ -537,10 +537,11 @@ GRANT SELECT ON `<portico>`.analyst_comp_requests TO 'portico_analyst'@'localhos
 GRANT SELECT ON `<portico>`.analyst_users TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.analyst_membership_settings TO 'portico_analyst'@'localhost';
 GRANT SELECT ON `<portico>`.analyst_private_rental_payments TO 'portico_analyst'@'localhost';
+GRANT SELECT ON `<portico>`.analyst_auction_payments TO 'portico_analyst'@'localhost';
 ```
 
-The seven `analyst_*` views come with the app (a migration creates them). The analyst queries
-them in place of those seven tables, which the account can't read at all, and `SELECT *` works
+The eight `analyst_*` views come with the app (a migration creates them). The analyst queries
+them in place of those eight tables, which the account can't read at all, and `SELECT *` works
 on them. Each view keeps only these columns:
 
 | View | Columns |
@@ -552,6 +553,7 @@ on them. Each view keeps only these columns:
 | `analyst_users` | `id, role, active, member_id, created_at` |
 | `analyst_membership_settings` | `id, subscription_eligibility_threshold, subscription_eligibility_window_months, probation_period_days, venue_capacity, currency, week_starts_on` |
 | `analyst_private_rental_payments` | `id, private_rental_id, amount, transaction_fee, payment_method, register_shift_id, recorded_by, created_at` |
+| `analyst_auction_payments` | `id, event_id, member_id, amount, transaction_fee, payment_method, register_shift_id, reverses_auction_payment_id, recorded_by, created_at` |
 
 A view reads its table with the rights of whoever created it: the app's own database user
 (`DB_USERNAME`), when `php artisan migrate` ran. So that user needs the `CREATE VIEW` right
@@ -563,10 +565,11 @@ Made the limited account with this page's older column-by-column grants? Those s
 `SELECT *` on those seven tables is refused. Drop the account and create it again with the
 script above.
 
-Left out entirely: behavior notes, watchlist reviews, ban exceptions, username history, guest
-follow-ups and the framework tables (sessions, cache, jobs, password resets). A future update
-that adds a table or column doesn't extend the limited account automatically; that's
-deliberate. Re-grant if the analyst needs the new data. To remove an account later:
+Left out entirely: behavior notes, watchlist reviews, ban exceptions, username history, auction
+lots (their titles and donors are free text), guest follow-ups and the framework tables
+(sessions, cache, jobs, password resets). A future update that adds a table or column doesn't
+extend the limited account automatically; that's deliberate. Re-grant if the analyst needs the
+new data. To remove an account later:
 `DROP USER 'portico_analyst'@'localhost';`.
 
 ---
