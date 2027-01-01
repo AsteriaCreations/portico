@@ -191,6 +191,12 @@ class Auction extends Page implements HasTable
                     ->color('gray')
                     ->visible(fn (): bool => $this->getEvent() !== null)
                     ->url(fn (): ?string => $this->getEvent() ? route('auction-bidder-signs', $this->getEvent()) : null, shouldOpenInNewTab: true),
+                Action::make('bidSheets')
+                    ->label(__('Print bid sheets'))
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->visible(fn (): bool => $this->getEvent() !== null)
+                    ->url(fn (): ?string => $this->getEvent() ? route('auction-bid-sheets', $this->getEvent()) : null, shouldOpenInNewTab: true),
             ])
             ->recordActions([
                 $this->recordWinnerAction(),
