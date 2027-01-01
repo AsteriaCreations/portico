@@ -8,6 +8,7 @@ use App\Filament\Admin\Resources\Events\Pages\ListEvents;
 use App\Filament\Admin\Resources\Events\Pages\ViewEvent;
 use App\Filament\Admin\Resources\Events\RelationManagers\AddOnDayPassesRelationManager;
 use App\Filament\Admin\Resources\Events\RelationManagers\AttendanceRelationManager;
+use App\Filament\Admin\Resources\Events\RelationManagers\AuctionLotsRelationManager;
 use App\Filament\Admin\Resources\Events\RelationManagers\CompListRelationManager;
 use App\Filament\Admin\Resources\Events\RelationManagers\CompRequestsRelationManager;
 use App\Filament\Admin\Resources\Events\RelationManagers\PrepayListRelationManager;
@@ -65,6 +66,7 @@ class EventResource extends Resource
             CompListRelationManager::class,
             CompRequestsRelationManager::class,
             AddOnDayPassesRelationManager::class,
+            AuctionLotsRelationManager::class,
         ];
     }
 
