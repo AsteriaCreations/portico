@@ -42,9 +42,41 @@ class AuctionService
         return $member->member_number;
     }
 
+    /**
+     * The bidder number to show for $member at $event: only while auctions
+     * are on and the event runs one. $assign numbers a member who has none
+     * (bidderNumberFor()); a screen that only displays leaves it null.
+     */
+    public function bidderNumberAt(Member $member, ?Event $event, bool $assign = false): ?int
+    {
+        if (! $event?->has_auction || ! MembershipSetting::current()->auctions_enabled) {
+            return null;
+        }
+
+        return $assign ? $this->bidderNumberFor($member) : $member->member_number;
+    }
+
     public function memberForBidderNumber(int $bidderNumber): ?Member
     {
         return Member::where('member_number', $bidderNumber)->first();
+    }
+
+    /**
+     * Everyone with a visit at $event (checked in, or prepaid and on their
+     * way), by bidder number, numbering any who have none: who gets a
+     * printed bidder sign.
+     *
+     * @return Collection<int, Member>
+     */
+    public function bidderSignMembers(Event $event): Collection
+    {
+        $this->assertEnabled($event);
+
+        return Member::whereIn('id', $event->attendance()->select('member_id'))
+            ->get()
+            ->each(fn (Member $member) => $this->bidderNumberFor($member))
+            ->sortBy('member_number')
+            ->values();
     }
 
     /**

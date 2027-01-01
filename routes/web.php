@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Event;
 use App\Models\Member;
 use App\Models\MembershipSetting;
+use App\Services\AuctionService;
 use App\Services\KioskQrCode;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -38,3 +40,17 @@ Route::get('/admin/members/{member}/kiosk-card', function (Member $member) {
         'qrDataUri' => app(KioskQrCode::class)->pngDataUri($member->kiosk_token),
     ]);
 })->middleware('auth')->name('kiosk-qr-card');
+
+// Printable bidder signs for an auction event, opened from the Auction page's
+// "Print bidder signs" (run-auction). One per member with a visit at it; the
+// number is their member number (AuctionService::bidderSignMembers()).
+Route::get('/admin/events/{event}/bidder-signs', function (Event $event) {
+    abort_unless(Gate::allows('run-auction'), 403);
+    abort_unless($event->has_auction, 404);
+
+    return view('print.bidder-signs', [
+        'event' => $event,
+        'members' => app(AuctionService::class)->bidderSignMembers($event),
+        'orgName' => MembershipSetting::current()->org_name,
+    ]);
+})->middleware('auth')->name('auction-bidder-signs');

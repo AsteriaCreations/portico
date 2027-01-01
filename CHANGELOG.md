@@ -30,6 +30,11 @@ releases below could carry small breaking changes in a minor release.
   bid, with the name shown as you type, then **Check out a bidder**: one payment for everything they
   won, through the register picked on the Check-In Desk, with the method's fee. "Won but not paid"
   lists who still owes. A Manager+ can reverse a checkout with a reason. Training mode applies.
+- **Bidder numbers at the door**: at an auction event the Check-In Desk shows "Bidder #N" on the
+  member's card and in the check-in message, and the kiosk adds "Your bidder number is N" to its
+  welcome (scan again to see it). **Print bidder signs** on the Auction page prints a sign with the
+  number and name for everyone checked in or prepaid. N is the member number, so nothing is handed
+  out or written down at the desk.
 - **Desk note** (migration): a Manager+ can write a note on a member's page that the Check-In Desk
   shows to everyone there, Door included, whenever that member is picked. An optional last day
   takes it down by itself. It's information only and never affects admission or price. The
