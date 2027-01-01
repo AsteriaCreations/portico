@@ -25,6 +25,11 @@ releases below could carry small breaking changes in a minor release.
   line by default, unique within the event), what it is, who donated it, and whether it sells at the
   silent or the live auction. The tab shows each lot's winner, bid and whether it's paid. A lot with
   a winner can't be deleted and a paid one can't be edited.
+- **Auction page** (Front of House, Door+) and the **Auctions** feature flag (off by default): on an
+  auction night, record each lot's winner by bidder number (the member's member number) and winning
+  bid, with the name shown as you type, then **Check out a bidder**: one payment for everything they
+  won, through the register picked on the Check-In Desk, with the method's fee. "Won but not paid"
+  lists who still owes. A Manager+ can reverse a checkout with a reason. Training mode applies.
 - **Desk note** (migration): a Manager+ can write a note on a member's page that the Check-In Desk
   shows to everyone there, Door included, whenever that member is picked. An optional last day
   takes it down by itself. It's information only and never affects admission or price. The
