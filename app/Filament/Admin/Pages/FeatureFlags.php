@@ -94,6 +94,7 @@ class FeatureFlags extends Page
             'issue_reports_enabled',
             'suggestions_enabled',
             'private_rentals_enabled',
+            'auctions_enabled',
             'staff_scheduling_enabled',
             'event_timelines_enabled',
             'kiosk_show_code_enabled',
@@ -209,6 +210,10 @@ class FeatureFlags extends Page
                         Toggle::make('private_rentals_enabled')
                             ->label('Private room rentals')
                             ->helperText(__('Lets the Check-In Desk book a room for a member\'s private rental, priced from the Rooms list (Manager+): an hourly rate, a number of people included, and a fee for each extra person. Members with "No private rentals" set, or who couldn\'t get in at all, can\'t book. Off by default.'))
+                            ->required(),
+                        Toggle::make('auctions_enabled')
+                            ->label('Auctions')
+                            ->helperText(__('Lets an Admin mark an event as having an auction, and a Manager list its lots on the event\'s page. On the night, Door+ uses the Auction page (Front of House) to record each lot\'s winner by bidder number, which is the member\'s member number, and to check each winner out with one payment for everything they won, through the register. Bidding itself stays on paper. Off by default.'))
                             ->required(),
                         Toggle::make('kiosk_subscribers_only')
                             ->label('Kiosk admits subscribers only')
