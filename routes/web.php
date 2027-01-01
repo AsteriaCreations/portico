@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AuctionLotKind;
 use App\Models\Event;
 use App\Models\Member;
 use App\Models\MembershipSetting;
@@ -54,3 +55,17 @@ Route::get('/admin/events/{event}/bidder-signs', function (Event $event) {
         'orgName' => MembershipSetting::current()->org_name,
     ]);
 })->middleware('auth')->name('auction-bidder-signs');
+
+// Printable silent auction bid sheets, opened from the Auction page and the
+// event's Auction lots tab (run-auction): one page per silent lot, plus a
+// blank sheet for anything added on the night.
+Route::get('/admin/events/{event}/bid-sheets', function (Event $event) {
+    abort_unless(Gate::allows('run-auction'), 403);
+    abort_unless($event->has_auction, 404);
+
+    return view('print.bid-sheets', [
+        'event' => $event,
+        'lots' => $event->auctionLots()->where('kind', AuctionLotKind::Silent)->get()->values(),
+        'orgName' => MembershipSetting::current()->org_name,
+    ]);
+})->middleware('auth')->name('auction-bid-sheets');

@@ -35,6 +35,9 @@ releases below could carry small breaking changes in a minor release.
   welcome (scan again to see it). **Print bidder signs** on the Auction page prints a sign with the
   number and name for everyone checked in or prepaid. N is the member number, so nothing is handed
   out or written down at the desk.
+- **Printable bid sheets**: **Print bid sheets** on the Auction page and on the event's Auction lots
+  tab prints one page per silent lot, with its lot number, title and donor filled in and 20 lines
+  for bidder number and bid, plus a blank sheet for a lot added on the night. Bidding stays on paper.
 - **Desk note** (migration): a Manager+ can write a note on a member's page that the Check-In Desk
   shows to everyone there, Door included, whenever that member is picked. An optional last day
   takes it down by itself. It's information only and never affects admission or price. The

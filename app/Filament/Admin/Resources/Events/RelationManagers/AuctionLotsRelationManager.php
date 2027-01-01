@@ -7,6 +7,7 @@ use App\Filament\Concerns\ReadOnlyWhenEventArchived;
 use App\Filament\Concerns\TranslatesRelationManagerTitle;
 use App\Models\AuctionLot;
 use App\Models\Event;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -14,6 +15,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -114,6 +116,12 @@ class AuctionLotsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label(__('Add lot'))
                     ->authorize(fn (): bool => Gate::allows('create', AuctionLot::class) && $this->getOwnerRecord()->has_auction),
+                Action::make('bidSheets')
+                    ->label(__('Print bid sheets'))
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->visible(fn (): bool => Gate::allows('run-auction') && $this->getOwnerRecord()->has_auction)
+                    ->url(fn (): string => route('auction-bid-sheets', $this->getOwnerRecord()), shouldOpenInNewTab: true),
             ])
             ->recordActions([
                 EditAction::make(),
