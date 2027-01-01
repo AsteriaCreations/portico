@@ -272,6 +272,10 @@ class EventForm
                     ->label('Allow prepay ahead of the door')
                     ->helperText(__('Lets the check-in page surface this event before its date, so the desk can take a walk-in prepayment for it.'))
                     ->visible(fn (): bool => MembershipSetting::current()->prepay_enabled),
+                Toggle::make('has_auction')
+                    ->label('Auction at this event')
+                    ->helperText(__('Adds an Auction lots tab to this event for Managers to list what\'s offered, and puts the event on the desk\'s Auction page on the night.'))
+                    ->visible(fn (?Event $record): bool => MembershipSetting::current()->auctions_enabled || (bool) $record?->has_auction),
                 Select::make('showrunner_id')
                     ->label('Showrunner')
                     ->relationship('showrunner', 'username')
