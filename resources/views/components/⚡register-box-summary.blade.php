@@ -52,16 +52,22 @@ new class extends Component
         return $this->shift ? app(RegisterShiftService::class)->revenueBreakdown($this->shift) : null;
     }
 
-    // breakdown() as one line. Rental only once there is some, so a club
-    // without private rentals sees the line it always had.
+    // breakdown() as one line. Rental and Auction only once there is some,
+    // so a club without them sees the line it always had.
     #[Computed]
     public function breakdownLine(): string
     {
         $amounts = collect($this->breakdown ?? [])->map(fn (float $amount): string => MembershipSetting::formatMoney($amount))->all();
 
-        return ($this->breakdown['rental'] ?? 0) != 0
-            ? __('Event :event · Prepaid :prepay · Subscription :subscription · Rental :rental · Other :other', $amounts)
-            : __('Event :event · Prepaid :prepay · Subscription :subscription · Other :other', $amounts);
+        $line = ($this->breakdown['rental'] ?? 0) != 0
+            ? __('Event :event · Prepaid :prepay · Subscription :subscription · Rental :rental', $amounts)
+            : __('Event :event · Prepaid :prepay · Subscription :subscription', $amounts);
+
+        if (($this->breakdown['auction'] ?? 0) != 0) {
+            $line .= ' · '.__('Auction :auction', $amounts);
+        }
+
+        return $line.' · '.__('Other :other', $amounts);
     }
 
     // The non-cash part of breakdown(), per method -- counted in those

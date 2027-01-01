@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AddOnDayPass;
 use App\Models\Attendance;
+use App\Models\AuctionPayment;
 use App\Models\CashExchange;
 use App\Models\Event;
 use App\Models\InstructorPayout;
@@ -248,6 +249,7 @@ class RegisterShiftService
 
         return Cents::of($attendanceCash) + Cents::of($subscriptionCash) + Cents::of($miscCash) + Cents::of($addOnDayPassCash)
             + $this->rentalPaymentCents($shift, $cashCodes->all())
+            + $this->auctionCents($shift, $cashCodes->all())
             + $this->removedAfterCloseCents($shift, $cashCodes->all());
     }
 
@@ -344,7 +346,7 @@ class RegisterShiftService
      * not the box-reconciliation figure cashReceived() computes). Prepays for
      * a later event are their own bucket, kept out of "event".
      *
-     * @return array{event: float, prepay: float, subscription: float, rental: float, other: float}
+     * @return array{event: float, prepay: float, subscription: float, rental: float, auction: float, other: float}
      */
     public function revenueBreakdown(RegisterShift $shift): array
     {
@@ -356,6 +358,7 @@ class RegisterShiftService
             'prepay' => Cents::toFloat($this->attendanceCents($shift, prepaidAhead: true)),
             'subscription' => Cents::toFloat(Cents::of(Subscription::where('register_shift_id', $shift->id)->sum('amount_paid'))),
             'rental' => Cents::toFloat($this->rentalCents($shift)),
+            'auction' => Cents::toFloat($this->auctionCents($shift)),
             'other' => Cents::toFloat($other),
         ];
     }
@@ -374,6 +377,18 @@ class RegisterShiftService
                 ->when($paymentMethods !== null, fn ($query) => $query->whereIn('payment_method', $paymentMethods))
                 ->sum('amount_paid'))
             + $this->removedAfterCloseCents($shift, $paymentMethods, atRentals: true);
+    }
+
+    /**
+     * Auction checkouts on this shift, less reversals given from it.
+     *
+     * @param  string[]|null  $paymentMethods  null for every method
+     */
+    private function auctionCents(RegisterShift $shift, ?array $paymentMethods = null): int
+    {
+        return Cents::of(AuctionPayment::where('register_shift_id', $shift->id)
+            ->when($paymentMethods !== null, fn ($query) => $query->whereIn('payment_method', $paymentMethods))
+            ->sum('amount'));
     }
 
     /**
@@ -417,7 +432,7 @@ class RegisterShiftService
      * "prepay" is heldPrepayCashCents($shift), which goes in its own
      * envelope per event rather than this one.
      *
-     * @return array{event: int, prepay: int, subscription: int, rental: int, other: int}
+     * @return array{event: int, prepay: int, subscription: int, rental: int, auction: int, other: int}
      */
     public function cashRevenueBreakdownCents(RegisterShift $shift): array
     {
@@ -433,6 +448,7 @@ class RegisterShiftService
             'prepay' => $this->heldPrepayCashCents($shift),
             'subscription' => Cents::of(Subscription::where('register_shift_id', $shift->id)->whereIn('payment_method', $cashCodes)->sum('amount_paid')),
             'rental' => $this->rentalCents($shift, $cashCodes->all()),
+            'auction' => $this->auctionCents($shift, $cashCodes->all()),
             'other' => $other,
         ];
     }
@@ -458,6 +474,8 @@ class RegisterShiftService
             ->concat(AddOnDayPass::where('register_shift_id', $shift->id)->get(['payment_method', 'amount_paid']))
             ->concat(PrivateRentalPayment::where('register_shift_id', $shift->id)->get(['payment_method', 'amount'])
                 ->map(fn (PrivateRentalPayment $payment) => (object) ['payment_method' => $payment->payment_method, 'amount_paid' => $payment->amount]))
+            ->concat(AuctionPayment::where('register_shift_id', $shift->id)->get(['payment_method', 'amount'])
+                ->map(fn (AuctionPayment $payment) => (object) ['payment_method' => $payment->payment_method, 'amount_paid' => $payment->amount]))
             ->concat(MiscellaneousPayment::where('register_shift_id', $shift->id)->get(['payment_method', 'amount'])
                 ->map(fn (MiscellaneousPayment $payment) => (object) ['payment_method' => $payment->payment_method, 'amount_paid' => $payment->amount]));
 
@@ -532,7 +550,7 @@ class RegisterShiftService
      * enters the box -- takings and cash exchanges each on their own. counted
      * and variance are null while the shift is open.
      *
-     * @return array{opening: int, event: int, subscription: int, rental: int, other: int, drops: int, payouts: int, exchanged: int, expected: int, counted: ?int, variance: ?int, prepay: int, electronic: array<string, int>, exchangeReceived: array<string, int>}
+     * @return array{opening: int, event: int, subscription: int, rental: int, auction: int, other: int, drops: int, payouts: int, exchanged: int, expected: int, counted: ?int, variance: ?int, prepay: int, electronic: array<string, int>, exchangeReceived: array<string, int>}
      */
     public function varianceMathCents(RegisterShift $shift): array
     {
@@ -543,6 +561,7 @@ class RegisterShiftService
             'event' => $cash['event'],
             'subscription' => $cash['subscription'],
             'rental' => $cash['rental'],
+            'auction' => $cash['auction'],
             'other' => $cash['other'],
             'drops' => $this->totalDropsCents($shift),
             'payouts' => $this->totalInstructorPayoutsCents($shift),

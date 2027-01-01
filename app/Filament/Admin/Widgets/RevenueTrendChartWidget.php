@@ -33,6 +33,7 @@ class RevenueTrendChartWidget extends AnalyticsChartWidget
             'event' => __('Event'),
             'subscription' => __('Subscription'),
             'rental' => __('Rental'),
+            'auction' => __('Auction'),
             'other' => __('Other'),
         ];
 

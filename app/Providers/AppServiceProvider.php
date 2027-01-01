@@ -241,6 +241,17 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('refund-private-rental', fn (User $user): bool => $user->role->atLeast(Role::Manager)
             && MembershipSetting::current()->private_rentals_enabled);
 
+        // Door+ once the club turns on auctions_enabled: record lot winners,
+        // check out a bidder, print bidder signs. Re-checked in every action
+        // closure; AuctionService re-checks the flag and the event.
+        Gate::define('run-auction', fn (User $user): bool => $user->role->atLeast(Role::Door)
+            && MembershipSetting::current()->auctions_enabled);
+
+        // Manager+: give back an auction checkout's money and leave its lots
+        // unpaid again (AuctionService::reverseCheckout()).
+        Gate::define('reverse-auction-checkout', fn (User $user): bool => $user->role->atLeast(Role::Manager)
+            && MembershipSetting::current()->auctions_enabled);
+
         // Door+ once the club turns on kiosk_checkin_enabled: show or print a
         // member's kiosk QR code. Same "role + flag baked into the gate"
         // shape as manage-visit-notes; re-checked server-side by

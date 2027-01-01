@@ -42,6 +42,10 @@ function analystViewColumns(): array
             'id', 'private_rental_id', 'amount', 'transaction_fee', 'payment_method', 'register_shift_id',
             'recorded_by', 'created_at',
         ],
+        'analyst_auction_payments' => [
+            'id', 'event_id', 'member_id', 'amount', 'transaction_fee', 'payment_method', 'register_shift_id',
+            'reverses_auction_payment_id', 'recorded_by', 'created_at',
+        ],
     ];
 }
 

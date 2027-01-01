@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 #[ScopedBy([TrainingExampleScope::class])]
-#[Fillable(['event_date', 'starts_at', 'ends_at', 'checkin_closes_at', 'ended_notification_sent_at', 'comp_list_due_at', 'name', 'event_type_id', 'entry_fee', 'comped_entry_fee', 'pool_fee', 'workday_voucher_amount', 'workday_min_hours', 'door_prepay_enabled', 'subscriptions_apply', 'showrunner_id', 'host_id', 'notes', 'created_by'])]
+#[Fillable(['event_date', 'starts_at', 'ends_at', 'checkin_closes_at', 'ended_notification_sent_at', 'comp_list_due_at', 'name', 'event_type_id', 'entry_fee', 'comped_entry_fee', 'pool_fee', 'workday_voucher_amount', 'workday_min_hours', 'door_prepay_enabled', 'has_auction', 'subscriptions_apply', 'showrunner_id', 'host_id', 'notes', 'created_by'])]
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
@@ -51,6 +51,7 @@ class Event extends Model
             'workday_voucher_amount' => 'decimal:2',
             'workday_min_hours' => 'decimal:2',
             'door_prepay_enabled' => 'boolean',
+            'has_auction' => 'boolean',
             'subscriptions_apply' => 'boolean',
             'is_training_example' => 'boolean',
             'archived_at' => 'datetime',
@@ -196,6 +197,14 @@ class Event extends Model
     public function timelineItems(): HasMany
     {
         return $this->hasMany(EventTimelineItem::class)->orderBy('starts_at');
+    }
+
+    /**
+     * What this event's auction offers (has_auction), by lot number.
+     */
+    public function auctionLots(): HasMany
+    {
+        return $this->hasMany(AuctionLot::class)->orderBy('lot_number');
     }
 
     /**

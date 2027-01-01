@@ -175,6 +175,19 @@ class PaymentMethod extends Model
      * accepting that method. Folded straight into amount_paid by the
      * caller; this method never touches the database beyond the lookup.
      */
+    /**
+     * The desk's own methods only, and cash only with an open box -- the
+     * same rule as the desk's payment pickers, re-checked by every service
+     * that takes money at the desk (PrivateRentalService, AuctionService) so
+     * a forged method or a cash payment with no box stops.
+     */
+    public static function assertDeskPayment(string $code, ?RegisterShift $shift): void
+    {
+        abort_unless(array_key_exists($code, static::deskOptions()), 422);
+        abort_if($shift === null && static::cashCodes()->contains($code), 422, 'Cash needs an open box.');
+        abort_if($shift !== null && $shift->closed_at !== null, 422, 'That box is closed.');
+    }
+
     public static function feeFor(?string $code): float
     {
         if (! $code) {
