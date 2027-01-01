@@ -11,12 +11,16 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Setting up an event's lots is Manager+, the same floor as its Prepay List;
  * recording winners and checking out is the run-auction gate (Door+), not
- * this policy. A paid lot is locked: reverse the checkout first. Viewing
- * needs no flag: lots already recorded stay visible after it's turned off.
+ * this policy. A paid lot is locked: reverse the checkout first.
  */
 class AuctionLotPolicy extends RoleGatedPolicy
 {
     protected Role $minimumRole = Role::Manager;
+
+    public function viewAny(User $user): bool
+    {
+        return parent::viewAny($user) && MembershipSetting::current()->auctions_enabled;
+    }
 
     public function create(User $user): bool
     {

@@ -20,11 +20,6 @@ releases below could carry small breaking changes in a minor release.
   its own Auction line in the box summary, envelope reminder, variance math, Register Shifts and the
   revenue chart. Nothing changes until the Auctions feature flag, which comes with the screens, is on. The reporting account reads
   payments through a new `analyst_auction_payments` view.
-- **Auction lots on the event page** (Manager+): an Admin turns on "Auction at this event" on the
-  event form, and the event gets an Auction lots tab to list what's offered: a lot number (next in
-  line by default, unique within the event), what it is, who donated it, and whether it sells at the
-  silent or the live auction. The tab shows each lot's winner, bid and whether it's paid. A lot with
-  a winner can't be deleted and a paid one can't be edited.
 - **Desk note** (migration): a Manager+ can write a note on a member's page that the Check-In Desk
   shows to everyone there, Door included, whenever that member is picked. An optional last day
   takes it down by itself. It's information only and never affects admission or price. The
